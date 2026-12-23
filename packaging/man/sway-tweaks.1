@@ -1,0 +1,32 @@
+.TH SWAY-TWEAKS 1 "December 2026" "sway-tweaks" "User Commands"
+.SH NAME
+sway-tweaks \- settings for Sway: borders, gaps, focus and workspaces
+.SH SYNOPSIS
+.B sway-tweaks
+.SH DESCRIPTION
+.B sway-tweaks
+opens a window to change how Sway looks and behaves: the borders and the title
+bar, the gaps, the focus and the mouse, and the workspace layout. A change is
+applied to the running Sway at once with
+.BR swaymsg (1)
+and kept in one file of its own,
+.IR ~/.config/sway/config.d/40-sway-tweaks.conf .
+The program never rewrites your Sway configuration. A setting you write by hand
+in a file that Sway reads after that one wins, and the window says so.
+.PP
+With the
+.B autotiling
+package installed, the window can also start the spiral window arrangement,
+which alternates the split with each new window.
+.SH ENVIRONMENT
+.TP
+.B SWAY_TWEAKS_LOCALEDIR
+The folder with the translations (default
+.IR /usr/share/locale ).
+.SH FILES
+.TP
+.I ~/.config/sway/config.d/40-sway-tweaks.conf
+The settings the program writes.
+.SH SEE ALSO
+.BR sway (5),
+.BR swaymsg (1)

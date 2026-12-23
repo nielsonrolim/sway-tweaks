@@ -1,0 +1,284 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the sway-tweaks package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: sway-tweaks\n"
+"Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
+"POT-Creation-Date: 2026-12-06 10:53+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Sway refused the new settings; nothing was saved."
+msgstr ""
+
+msgid "Internal error"
+msgstr ""
+
+msgid "Invalid value"
+msgstr ""
+
+msgid "Restore: remove this setting from Sway Tweaks"
+msgstr ""
+
+msgid "Set again in {file}, line {line}, which wins over this setting"
+msgstr ""
+
+msgid "No border"
+msgstr ""
+
+msgid "Line"
+msgstr ""
+
+msgid "Title bar"
+msgstr ""
+
+msgid "Border"
+msgstr ""
+
+msgid "Background"
+msgstr ""
+
+msgid "Text"
+msgstr ""
+
+msgid "Indicator"
+msgstr ""
+
+msgid "Window border"
+msgstr ""
+
+msgid "Border of tiled windows"
+msgstr ""
+
+msgid "Border of floating windows"
+msgstr ""
+
+msgid "Hide borders at the screen edges"
+msgstr ""
+
+msgid "Never"
+msgstr ""
+
+msgid "Left and right"
+msgstr ""
+
+msgid "Top and bottom"
+msgstr ""
+
+msgid "All edges"
+msgstr ""
+
+msgid "With a single window"
+msgstr ""
+
+msgid "With a single window and no gaps"
+msgstr ""
+
+msgid "Hide the border of a single window"
+msgstr ""
+
+msgid "Always"
+msgstr ""
+
+msgid "When there are no gaps"
+msgstr ""
+
+msgid "Border colours follow the Swaydesk theme."
+msgstr ""
+
+msgid "Open Theme"
+msgstr ""
+
+msgid "Border colours: border, background, text, indicator and window border"
+msgstr ""
+
+msgid "Focused window"
+msgstr ""
+
+msgid "Focused window of another group"
+msgstr ""
+
+msgid "Other windows"
+msgstr ""
+
+msgid "Urgent window"
+msgstr ""
+
+msgid "Gaps between windows"
+msgstr ""
+
+msgid "Gaps at the screen edges"
+msgstr ""
+
+msgid "Gaps with a single window"
+msgstr ""
+
+msgid "Keep the gaps"
+msgstr ""
+
+msgid "No gaps"
+msgstr ""
+
+msgid "Only the outer gaps"
+msgstr ""
+
+msgid "Focus follows the mouse"
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "Always, even across screens"
+msgstr ""
+
+msgid "Move the mouse with the focus"
+msgstr ""
+
+msgid "To another screen"
+msgstr ""
+
+msgid "To the focused window"
+msgstr ""
+
+msgid "When a window asks for attention"
+msgstr ""
+
+msgid "Mark it as urgent"
+msgstr ""
+
+msgid "Focus it"
+msgstr ""
+
+msgid "Focus it if it is visible"
+msgstr ""
+
+msgid "Do nothing"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Left button moves"
+msgstr ""
+
+msgid "Right button moves"
+msgstr ""
+
+msgid "Key to move and resize windows with the mouse"
+msgstr ""
+
+msgid "Layout of new workspaces"
+msgstr ""
+
+msgid "Side by side"
+msgstr ""
+
+msgid "Stacked"
+msgstr ""
+
+msgid "Tabbed"
+msgstr ""
+
+msgid "Switching to the current workspace goes back to the previous one"
+msgstr ""
+
+msgid "Automatic tiling"
+msgstr ""
+
+msgid "None (install the {package} package)"
+msgstr ""
+
+msgid "Spiral"
+msgstr ""
+
+msgid ""
+"Your own Sway config already starts autotiling; Sway Tweaks leaves it alone."
+msgstr ""
+
+msgid "Windows that open floating (by app ID)"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "The app ID of an open window: swaymsg -t get_tree, \"app_id\""
+msgstr ""
+
+msgid "An app ID has only letters, digits, '.', '-' and '_'."
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Remove the rule for {app_id}?"
+msgstr ""
+
+msgid ""
+"Sway can only forget a rule by reloading its config: the bar and the "
+"programs started with exec_always restart."
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Remove and reload"
+msgstr ""
+
+msgid "Add the line and reload Sway"
+msgstr ""
+
+msgid "Not now"
+msgstr ""
+
+msgid ""
+"Sway reads {config}, which i3 also reads and which cannot take Sway-only "
+"settings. To use them, add this line to a config that only Sway reads:"
+msgstr ""
+
+msgid ""
+"Sway was started with {config}. To use these settings, add this line at the "
+"end of it:"
+msgstr ""
+
+msgid ""
+"Sway does not read these settings yet. To use them, add this line at the end "
+"of {config}:"
+msgstr ""
+
+msgid ""
+"Sway does not read these settings yet. Sway Tweaks can add this line at the "
+"end of {config}:"
+msgstr ""
+
+msgid "Sway Tweaks"
+msgstr ""
+
+msgid "Some changes apply after Sway reloads its config."
+msgstr ""
+
+msgid "Reload Sway"
+msgstr ""
+
+msgid "Windows and borders"
+msgstr ""
+
+msgid "Gaps"
+msgstr ""
+
+msgid "Focus and mouse"
+msgstr ""
+
+msgid "Workspaces and layout"
+msgstr ""

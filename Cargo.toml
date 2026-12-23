@@ -1,0 +1,14 @@
+# Sway Tweaks: ajustes do próprio Sway num app GTK 4. O alvo mínimo é o Debian 13 (rustc 1.85, GTK 4.18).
+[workspace]
+resolver = "2"
+members = ["sway-tweaks-logic", "sway-tweaks"]
+default-members = ["sway-tweaks-logic"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+
+[workspace.dependencies]
+sway-tweaks-logic = { path = "sway-tweaks-logic" }

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.nielsonrolim.SwayTweaks</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Sway Tweaks</name>
+  <summary>Borders, gaps, focus and workspaces of Sway</summary>
+  <description>
+    <p>Sway Tweaks changes the settings of the Sway window manager in a window, and applies each change at once.</p>
+    <ul>
+      <li>Windows and borders: border style and width, hidden edge borders, border colours</li>
+      <li>Gaps between windows and at the screen edges</li>
+      <li>Focus and mouse: focus follows the mouse, mouse warping, the key to move windows</li>
+      <li>Workspaces and layout: the layout of new workspaces, back and forth, windows that open floating, automatic tiling</li>
+    </ul>
+    <p>It writes only its own file, ~/.config/sway/config.d/40-sway-tweaks.conf, checked by Sway before it is saved.
+    Lines you write by hand in a file read later always win, and the app shows where they are.</p>
+  </description>
+  <launchable type="desktop-id">io.github.nielsonrolim.SwayTweaks.desktop</launchable>
+  <url type="homepage">https://github.com/nielsonrolim/sway-tweaks</url>
+  <developer id="io.github.nielsonrolim">
+    <name>Nielson Rolim</name>
+  </developer>
+  <requires>
+    <display_length compare="ge">640</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>sway-tweaks</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-06"/>
+  </releases>
+</component>

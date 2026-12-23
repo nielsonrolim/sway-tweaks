@@ -1,0 +1,18 @@
+[package]
+name = "sway-tweaks"
+description = "Ajustes do Sway: bordas, espaçamentos, foco e áreas de trabalho"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "sway-tweaks"
+path = "src/main.rs"
+
+[dependencies]
+sway-tweaks-logic.workspace = true
+gettext = "0.4"
+gtk4 = { version = "0.9", features = ["v4_14"] }
+libc = "0.2"
+serde_json = "1"

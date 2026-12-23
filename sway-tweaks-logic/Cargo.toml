@@ -1,0 +1,11 @@
+[package]
+name = "sway-tweaks-logic"
+description = "O modelo dos ajustes, o arquivo 40-sway-tweaks.conf, o leitor do config do Sway e os comandos de aplicar, sem GTK"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "sway_tweaks_logic"
+path = "src/lib.rs"

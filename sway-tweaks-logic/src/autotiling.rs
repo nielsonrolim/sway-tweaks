@@ -1,0 +1,453 @@
+//! A escolha da organização automática, com e sem o Swaydesk.
+//!
+//! Um dono só em cada caso:
+//! - **com o Swaydesk** (o config em uso chama o `sway-autotiling`): o app grava a chave pelo
+//!   `swaydesk-desktop-config set auto_tiling VALOR` e recarrega o Sway; quem inicia ou para a ferramenta é o
+//!   `sway-autotiling`. O app nunca grava o `exec` no próprio arquivo;
+//! - **sem o Swaydesk**: o app grava `exec autotiling` no próprio arquivo (o `exec`, não o `exec_always`, para não
+//!   duplicar a cada `reload`), inicia a ferramenta na hora e para a que ele iniciou. Um `autotiling` que a pessoa já
+//!   inicia no config dela não é duplicado nem parado: aparece um aviso.
+//!
+//! Este módulo só decide: devolve os passos e a linha do arquivo, e quem chama os executa.
+
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+
+use crate::reader::Directive;
+
+/// A organização escolhida. Com "Principal e pilha" no futuro, entra aqui uma variante por ferramenta.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    None,
+    Spiral,
+}
+
+impl Choice {
+    /// O valor do `auto_tiling` do `config.toml` do Swaydesk.
+    pub fn config_value(self) -> &'static str {
+        match self {
+            Choice::None => "none",
+            Choice::Spiral => "spiral",
+        }
+    }
+
+    pub fn from_config_value(value: &str) -> Choice {
+        match value.trim() {
+            "spiral" => Choice::Spiral,
+            _ => Choice::None,
+        }
+    }
+}
+
+/// Uma ferramenta de organização: o programa, o pacote que o traz e a escolha que ela dá.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tool {
+    pub choice: Choice,
+    pub binary: &'static str,
+    pub package: &'static str,
+}
+
+pub const TOOLS: &[Tool] = &[Tool { choice: Choice::Spiral, binary: "autotiling", package: "autotiling" }];
+
+/// Os programas que contam como "um autotiling em execução" (o do Python e o `autotiling-rs`).
+const RUNNING_NAMES: &[&str] = &["autotiling", "autotiling-rs"];
+
+/// As ferramentas instaladas: as que têm o programa em alguma pasta do `path` (a lista do `PATH`).
+pub fn installed(path: &str) -> Vec<Tool> {
+    let found = |binary: &str| {
+        path.split(':').filter(|dir| !dir.is_empty()).any(|dir| {
+            std::fs::metadata(Path::new(dir).join(binary)).is_ok_and(|meta| meta.is_file() && meta.mode() & 0o111 != 0)
+        })
+    };
+    TOOLS.iter().copied().filter(|tool| found(tool.binary)).collect()
+}
+
+/// O comando de um `exec`/`exec_always` (sem as opções como `--no-startup-id`); `None` se a diretiva é outra.
+fn exec_command(words: &[String]) -> Option<&[String]> {
+    let first = words.first()?;
+    if !first.eq_ignore_ascii_case("exec") && !first.eq_ignore_ascii_case("exec_always") {
+        return None;
+    }
+    let rest = &words[1..];
+    let skip = rest.iter().take_while(|w| w.starts_with("--")).count();
+    Some(&rest[skip..])
+}
+
+fn base_name(word: &str) -> &str {
+    word.rsplit('/').next().unwrap_or(word)
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    a == b || std::fs::canonicalize(a).ok().zip(std::fs::canonicalize(b).ok()).is_some_and(|(a, b)| a == b)
+}
+
+/// Se o comando começa por um autotiling (o programa dele, com ou sem caminho).
+fn starts_autotiling(command: &[String]) -> bool {
+    command.first().is_some_and(|word| RUNNING_NAMES.contains(&base_name(word)))
+}
+
+/// Quem inicia a ferramenta.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Setup {
+    /// O config em uso chama este `sway-autotiling` do Swaydesk (o caminho como está no config: o do pacote ou o
+    /// dos dotfiles). O `sway-desktop-config` que ele lê fica na mesma pasta.
+    Swaydesk { script: PathBuf },
+    /// Sway puro: o app cuida do `exec`.
+    Own,
+}
+
+/// O Swaydesk faz a partida quando alguma diretiva `exec`/`exec_always` chama o `sway-autotiling`.
+pub fn setup(directives: &[Directive]) -> Setup {
+    let script = directives
+        .iter()
+        .filter_map(|d| exec_command(&d.words))
+        .find_map(|command| command.iter().find(|word| base_name(word) == "sway-autotiling"));
+    match script {
+        Some(script) => Setup::Swaydesk { script: PathBuf::from(script) },
+        None => Setup::Own,
+    }
+}
+
+/// Se a pessoa já inicia um autotiling no config dela, em qualquer arquivo que não seja o nosso.
+pub fn user_runs_own(directives: &[Directive], ours: &Path) -> bool {
+    directives.iter().any(|d| !same_file(&d.file, ours) && exec_command(&d.words).is_some_and(starts_autotiling))
+}
+
+/// Se o nosso arquivo já tem o `exec` da ferramenta (a escolha que o app gravou antes).
+pub fn ours_has_exec(directives: &[Directive], ours: &Path) -> bool {
+    directives.iter().any(|d| same_file(&d.file, ours) && exec_command(&d.words).is_some_and(starts_autotiling))
+}
+
+/// Os processos de um autotiling desta sessão: do mesmo usuário e com o mesmo `SWAYSOCK`, lidos de `proc`
+/// (o `/proc`, à parte para os testes).
+pub fn running(proc: &Path, swaysock: &str) -> Vec<u32> {
+    let Ok(entries) = std::fs::read_dir(proc) else { return Vec::new() };
+    if swaysock.is_empty() {
+        return Vec::new();
+    }
+    let me = std::fs::metadata("/proc/self").map(|m| m.uid()).ok();
+    let wanted = format!("SWAYSOCK={swaysock}");
+    let mut pids: Vec<u32> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok().map(|pid| (pid, entry.path())))
+        .filter(|(_, dir)| std::fs::metadata(dir).is_ok_and(|m| Some(m.uid()) == me))
+        .filter(|(_, dir)| {
+            let Ok(cmdline) = std::fs::read(dir.join("cmdline")) else { return false };
+            let args: Vec<String> = cmdline.split(|&b| b == 0).filter(|a| !a.is_empty()).map(|a| String::from_utf8_lossy(a).into_owned()).collect();
+            // O autotiling do Python roda como `python3 /usr/bin/autotiling`
+            let command = match args.first() {
+                Some(first) if base_name(first).starts_with("python") => {
+                    let options = args[1..].iter().take_while(|a| a.starts_with('-')).count();
+                    &args[1 + options..]
+                }
+                _ => &args[..],
+            };
+            starts_autotiling(command)
+        })
+        .filter(|(_, dir)| {
+            std::fs::read(dir.join("environ")).is_ok_and(|environ| environ.split(|&b| b == 0).any(|var| var == wanted.as_bytes()))
+        })
+        .map(|(pid, _)| pid)
+        .collect();
+    pids.sort_unstable();
+    pids
+}
+
+/// Espera o processo `pid` sumir de `proc` (o `/proc`), por até `timeout`; diz se sumiu.
+pub fn wait_gone(proc: &Path, pid: u32, timeout: std::time::Duration) -> bool {
+    let end = std::time::Instant::now() + timeout;
+    loop {
+        if !proc.join(pid.to_string()).exists() {
+            return true;
+        }
+        if std::time::Instant::now() >= end {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+/// O que o app sabe antes de mudar a escolha.
+#[derive(Clone, Debug)]
+pub struct State {
+    pub setup: Setup,
+    /// A pessoa inicia o próprio autotiling no config dela.
+    pub user_runs_own: bool,
+    /// O nosso arquivo já tem o `exec autotiling`.
+    pub ours_has_exec: bool,
+    /// Os autotiling desta sessão em execução agora.
+    pub running: Vec<u32>,
+}
+
+/// Um passo que quem chama executa.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// Roda um programa (`swaydesk-desktop-config set auto_tiling spiral`).
+    Run { program: String, args: Vec<String> },
+    /// Um comando do `swaymsg` (`reload`, `exec autotiling`).
+    Swaymsg(String),
+    /// Encerra um processo (SIGTERM). O sinal é assíncrono, e o `sway-autotiling` não inicia outro enquanto um
+    /// autotiling da sessão ainda existe: quem executa espera cada PID sumir ([`wait_gone`]) antes do passo seguinte.
+    Kill(u32),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Warning {
+    /// A pessoa já inicia um autotiling no config dela: o app não mexe nele.
+    UserRunsOwn,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plan {
+    pub steps: Vec<Step>,
+    /// A linha que o nosso arquivo deve ter para esta escolha (`None`: nenhuma).
+    pub exec_line: Option<String>,
+    pub warning: Option<Warning>,
+}
+
+/// O que fazer para a escolha `choice` no estado `state`.
+pub fn plan(state: &State, choice: Choice) -> Plan {
+    let none = |steps| Plan { steps, exec_line: None, warning: None };
+    match &state.setup {
+        Setup::Swaydesk { script } => {
+            // O sway-autotiling só para o que ele iniciou: o autotiling do nosso exec antigo (de antes do Swaydesk)
+            // sairia só no próximo login, então para aqui
+            let mut steps: Vec<Step> = if state.ours_has_exec { state.running.iter().map(|&pid| Step::Kill(pid)).collect() } else { vec![] };
+            // O irmão do script: o `sway-desktop-config` da mesma pasta, o que o próprio script lê
+            let program = script.with_file_name("sway-desktop-config").display().to_string();
+            steps.push(Step::Run { program, args: vec!["set".into(), "auto_tiling".into(), choice.config_value().into()] });
+            // Roda o script de novo, sem recarregar o config inteiro. Sem o `sway-after-env` que o config põe na frente:
+            // no meio da sessão o ambiente já chegou ao systemd, e não deve voltar para o comando
+            // (o `swaymsg exec` já roda com o SWAYSOCK)
+            let path = script.display().to_string();
+            let path = if path.contains(char::is_whitespace) { format!("\"{path}\"") } else { path };
+            steps.push(Step::Swaymsg(format!("exec {path} apply")));
+            none(steps)
+        }
+        Setup::Own if state.user_runs_own => Plan { warning: Some(Warning::UserRunsOwn), ..none(vec![]) },
+        Setup::Own => match choice {
+            Choice::Spiral => {
+                let steps = if state.running.is_empty() { vec![Step::Swaymsg("exec autotiling".into())] } else { vec![] };
+                Plan { exec_line: Some("exec autotiling".into()), ..none(steps) }
+            }
+            // Com o nosso exec no arquivo, os autotiling da sessão são tratados como dele (um aberto à mão também
+            // para); sem o exec nosso, nada é parado
+            Choice::None if state.ours_has_exec => none(state.running.iter().map(|&pid| Step::Kill(pid)).collect()),
+            Choice::None => none(vec![]),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    struct Tmp(PathBuf);
+    impl Tmp {
+        fn new() -> Tmp {
+            let dir = std::env::temp_dir().join(format!("sway-tweaks-autotiling-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::SeqCst)));
+            fs::create_dir_all(&dir).unwrap();
+            Tmp(dir)
+        }
+        fn file(&self, name: &str, text: &str) -> PathBuf {
+            let path = self.0.join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, text).unwrap();
+            path
+        }
+    }
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn directive(file: &str, line: usize, text: &str) -> Directive {
+        Directive { file: PathBuf::from(file), line, words: text.split_whitespace().map(String::from).collect() }
+    }
+
+    fn state(setup: Setup, user_runs_own: bool, ours_has_exec: bool, running: Vec<u32>) -> State {
+        State { setup, user_runs_own, ours_has_exec, running }
+    }
+
+    fn swaydesk(script: &str) -> Setup {
+        Setup::Swaydesk { script: PathBuf::from(script) }
+    }
+    const PACKAGE: &str = "/usr/libexec/swaydesk/sway-autotiling";
+
+    #[test]
+    fn config_values_round_trip_and_an_unknown_one_is_none() {
+        assert_eq!(Choice::from_config_value("spiral\n"), Choice::Spiral);
+        assert_eq!(Choice::from_config_value("none"), Choice::None);
+        assert_eq!(Choice::from_config_value("master"), Choice::None);
+        assert_eq!(Choice::Spiral.config_value(), "spiral");
+        assert_eq!(Choice::None.config_value(), "none");
+    }
+
+    #[test]
+    fn installed_tools_are_the_ones_found_in_the_path() {
+        let tmp = Tmp::new();
+        let bin = tmp.file("bin/autotiling", "#!/bin/sh\n");
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let _plain = tmp.file("plain/autotiling", "not executable\n");
+        let other = tmp.file("other/ls", "");
+        let path = format!("{}:{}", other.parent().unwrap().display(), bin.parent().unwrap().display());
+        assert_eq!(installed(&path), TOOLS.to_vec());
+        assert_eq!(installed(&other.parent().unwrap().display().to_string()), vec![]);
+        // Um arquivo sem a permissão de executar não conta
+        assert_eq!(installed(&tmp.0.join("plain").display().to_string()), vec![]);
+        assert_eq!(installed(""), vec![]);
+    }
+
+    #[test]
+    fn the_swaydesk_setup_is_the_config_calling_sway_autotiling() {
+        let in_package = [
+            directive("/home/u/.config/sway/config", 3, "exec dbus-update-activation-environment --systemd"),
+            directive("/home/u/.config/sway/config", 90, "exec_always /usr/libexec/swaydesk/sway-after-env /usr/libexec/swaydesk/sway-autotiling apply"),
+        ];
+        assert_eq!(setup(&in_package), swaydesk(PACKAGE));
+        let dotfiles = [directive("c", 1, "exec_always /home/u/.local/bin/sway-autotiling apply")];
+        assert_eq!(setup(&dotfiles), swaydesk("/home/u/.local/bin/sway-autotiling"));
+        let plain = [directive("c", 1, "exec_always notify-send sway-autotiling-docs"), directive("c", 2, "bindsym $mod+a exec autotiling")];
+        assert_eq!(setup(&plain), Setup::Own);
+        assert_eq!(setup(&[]), Setup::Own);
+    }
+
+    #[test]
+    fn the_users_own_autotiling_is_any_exec_of_it_outside_our_file() {
+        let ours = Path::new("/c/40-sway-tweaks.conf");
+        let dirs = |text: &str| [directive("/c/40-sway-tweaks.conf", 5, "exec autotiling"), directive("/home/u/.config/sway/config", 7, text)];
+        for own in ["exec autotiling", "exec_always autotiling --limit 2", "exec --no-startup-id /usr/bin/autotiling", "exec autotiling-rs", "EXEC autotiling"] {
+            assert!(user_runs_own(&dirs(own), ours), "{own}");
+        }
+        for other in ["exec foot", "bindsym $mod+a exec autotiling", "exec sway-autotiling apply", "set $x autotiling"] {
+            assert!(!user_runs_own(&dirs(other), ours), "{other}");
+        }
+        // O nosso próprio exec não conta como da pessoa
+        assert!(!user_runs_own(&[directive("/c/40-sway-tweaks.conf", 5, "exec autotiling")], ours));
+    }
+
+    #[test]
+    fn our_exec_is_in_our_file_only() {
+        let ours = Path::new("/c/40-sway-tweaks.conf");
+        assert!(ours_has_exec(&[directive("/c/40-sway-tweaks.conf", 5, "exec autotiling")], ours));
+        assert!(!ours_has_exec(&[directive("/home/u/config", 5, "exec autotiling")], ours));
+        assert!(!ours_has_exec(&[directive("/c/40-sway-tweaks.conf", 5, "gaps inner 4")], ours));
+    }
+
+    /// Um /proc de mentira: cada processo é uma pasta com `cmdline` e `environ` (separados por NUL).
+    fn fake_process(proc: &Path, pid: u32, cmdline: &str, environ: &str) {
+        let dir = proc.join(pid.to_string());
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("cmdline"), cmdline.replace(' ', "\0")).unwrap();
+        fs::write(dir.join("environ"), environ.replace(' ', "\0")).unwrap();
+    }
+
+    #[test]
+    fn running_finds_the_autotiling_of_this_session_only() {
+        let tmp = Tmp::new();
+        let proc = tmp.0.join("proc");
+        fake_process(&proc, 10, "/usr/bin/python3 /usr/bin/autotiling", "HOME=/h SWAYSOCK=/run/a.sock");
+        fake_process(&proc, 11, "autotiling --limit 2", "SWAYSOCK=/run/a.sock");
+        fake_process(&proc, 16, "/usr/bin/python3 -s /usr/bin/autotiling", "SWAYSOCK=/run/a.sock"); // o shebang com opção
+        fake_process(&proc, 12, "/usr/bin/autotiling-rs", "SWAYSOCK=/run/a.sock");
+        fake_process(&proc, 13, "autotiling", "SWAYSOCK=/run/other.sock"); // outra sessão
+        fake_process(&proc, 14, "vim autotiling.conf", "SWAYSOCK=/run/a.sock"); // outro programa
+        fake_process(&proc, 15, "sway-autotiling apply", "SWAYSOCK=/run/a.sock"); // o do Swaydesk não é este
+        fs::create_dir_all(proc.join("self")).unwrap();
+        fs::write(proc.join("stat"), "x").unwrap();
+        assert_eq!(running(&proc, "/run/a.sock"), vec![10, 11, 12, 16]);
+        assert_eq!(running(&proc, ""), Vec::<u32>::new());
+        assert_eq!(running(&tmp.0.join("nope"), "/run/a.sock"), Vec::<u32>::new());
+    }
+
+    #[test]
+    fn wait_gone_returns_when_the_process_directory_disappears() {
+        let tmp = Tmp::new();
+        let proc = tmp.0.join("proc");
+        fake_process(&proc, 7, "autotiling", "SWAYSOCK=/s");
+        let dir = proc.join("7");
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            fs::remove_dir_all(dir).unwrap();
+        });
+        assert!(wait_gone(&proc, 7, std::time::Duration::from_secs(5)));
+        // Um que não some esgota o tempo
+        fake_process(&proc, 8, "autotiling", "SWAYSOCK=/s");
+        assert!(!wait_gone(&proc, 8, std::time::Duration::from_millis(60)));
+        assert!(wait_gone(&proc, 99, std::time::Duration::ZERO));
+    }
+
+    #[test]
+    fn with_swaydesk_the_app_sets_the_key_and_reruns_its_script_and_never_writes_an_exec() {
+        for (script, config) in [
+            (PACKAGE, "/usr/libexec/swaydesk/sway-desktop-config"),
+            ("/home/u/.local/bin/sway-autotiling", "/home/u/.local/bin/sway-desktop-config"),
+        ] {
+            for choice in [Choice::Spiral, Choice::None] {
+                let plan = plan(&state(swaydesk(script), false, false, vec![]), choice);
+                assert_eq!(
+                    plan.steps,
+                    vec![
+                        Step::Run { program: config.into(), args: vec!["set".into(), "auto_tiling".into(), choice.config_value().into()] },
+                        Step::Swaymsg(format!("exec {script} apply")),
+                    ]
+                );
+                assert_eq!((plan.exec_line, plan.warning), (None, None));
+            }
+        }
+    }
+
+    #[test]
+    fn a_script_path_with_spaces_is_quoted_for_swaymsg() {
+        let plan = plan(&state(swaydesk("/home/a b/bin/sway-autotiling"), false, false, vec![]), Choice::Spiral);
+        assert_eq!(plan.steps[1], Step::Swaymsg("exec \"/home/a b/bin/sway-autotiling\" apply".into()));
+    }
+
+    #[test]
+    fn with_swaydesk_an_autotiling_our_old_exec_started_is_stopped_first() {
+        // Sway puro com o nosso exec, e o Swaydesk instalado depois: o sway-autotiling não para o que não é dele
+        let plan = plan(&state(swaydesk(PACKAGE), false, true, vec![42]), Choice::None);
+        assert_eq!(plan.steps[0], Step::Kill(42));
+        assert_eq!(plan.steps.len(), 3);
+        // Sem o exec nosso, o que está rodando fica com quem o iniciou
+        let other = super::plan(&state(swaydesk(PACKAGE), false, false, vec![42]), Choice::None);
+        assert!(!other.steps.contains(&Step::Kill(42)));
+    }
+
+    #[test]
+    fn without_swaydesk_spiral_writes_the_exec_and_starts_it_once() {
+        let plan_of = |running| plan(&state(Setup::Own, false, false, running), Choice::Spiral);
+        let started = plan_of(vec![]);
+        assert_eq!(started.exec_line.as_deref(), Some("exec autotiling"));
+        assert_eq!(started.steps, vec![Step::Swaymsg("exec autotiling".into())]);
+        // Já rodando: só a linha, sem um segundo
+        let running = plan_of(vec![42]);
+        assert_eq!(running.exec_line.as_deref(), Some("exec autotiling"));
+        assert_eq!(running.steps, vec![]);
+    }
+
+    #[test]
+    fn without_swaydesk_none_stops_only_what_we_started() {
+        // O nosso arquivo tinha o exec: o processo é nosso e para
+        let ours = plan(&state(Setup::Own, false, true, vec![42, 43]), Choice::None);
+        assert_eq!((ours.exec_line, ours.steps), (None, vec![Step::Kill(42), Step::Kill(43)]));
+        // Sem o exec nosso, um autotiling aberto à mão num terminal fica como está
+        let by_hand = plan(&state(Setup::Own, false, false, vec![42]), Choice::None);
+        assert_eq!((by_hand.exec_line, by_hand.steps), (None, vec![]));
+    }
+
+    #[test]
+    fn the_users_own_autotiling_is_never_started_stopped_or_duplicated() {
+        for choice in [Choice::Spiral, Choice::None] {
+            let plan = plan(&state(Setup::Own, true, false, vec![42]), choice);
+            assert_eq!((plan.steps, plan.exec_line, plan.warning), (vec![], None, Some(Warning::UserRunsOwn)));
+        }
+    }
+}

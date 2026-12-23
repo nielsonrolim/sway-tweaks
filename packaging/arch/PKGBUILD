@@ -1,0 +1,44 @@
+# Sway Tweaks: ajustes do Sway num app GTK 4. A fonte é o tarball da tag no GitHub. Para testar sem a tag, o
+# packaging/obs/make-source.sh gera o PKGBUILD do OBS com o tarball de origem (os crates em vendor/).
+# Maintainer: Nielson Rolim <nielsonrolim@users.noreply.github.com>
+pkgname=sway-tweaks
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Settings for Sway: borders, gaps, focus and workspaces"
+arch=(x86_64 aarch64)
+url="https://github.com/nielsonrolim/sway-tweaks"
+license=(MIT)
+# O que o binário liga direto (o namcap): a glibc, a libgcc, o glib2 e o gtk4, que traz o cairo, o pango e o gdk-pixbuf2;
+# o hicolor-icon-theme tem a pasta do ícone; o sway traz o swaymsg e o sway --validate
+depends=(gtk4 glib2 glibc libgcc hicolor-icon-theme sway)
+makedepends=(cargo gettext pkgconf)
+optdepends=('autotiling: the spiral window arrangement')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/nielsonrolim/sway-tweaks/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')  # na publicação: o sha256 do tarball da tag
+_src=sway-tweaks-$pkgver
+
+prepare() {
+  cd "$_src"
+  export CARGO_TARGET_DIR=target
+  # O tarball do packaging/make-orig.sh (o do OBS, que compila sem rede) já traz os crates em vendor/
+  [[ -d vendor ]] && return
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$_src"
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release -p sway-tweaks
+}
+
+check() {
+  cd "$_src"
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen --release -p sway-tweaks-logic
+}
+
+package() {
+  cd "$_src"
+  packaging/install-tree.sh "$pkgdir" "$PWD/target/release"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

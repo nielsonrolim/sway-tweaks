@@ -1,0 +1,25 @@
+Source: sway-tweaks
+Section: x11
+Priority: optional
+Maintainer: Nielson Rolim <nielsonrolim@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc (>= 1.85),
+               pkgconf | pkg-config,
+               libgtk-4-dev (>= 4.14),
+               gettext,
+Standards-Version: 4.7.0
+Homepage: https://github.com/nielsonrolim/sway-tweaks
+Rules-Requires-Root: no
+
+Package: sway-tweaks
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, sway
+Suggests: autotiling
+Description: Settings for Sway: borders, gaps, focus and workspaces
+ A small GTK 4 app that changes how Sway looks and behaves: the borders and
+ the title bar, the gaps, the focus and the mouse, and the workspace layout.
+ It keeps its choices in one file of its own,
+ ~/.config/sway/config.d/40-sway-tweaks.conf, and never rewrites your Sway
+ config. The window arrangement (a spiral that alternates the split with each
+ new window) uses the autotiling package, if it is installed.

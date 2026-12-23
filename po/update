@@ -1,0 +1,12 @@
+#!/bin/sh
+# Regera o po/sway-tweaks.pot das chamadas tr("…") do app e junta nos catálogos (pt_BR, es).
+# Precisa do xgettext e do msgmerge (gettext). uso: po/update
+set -e
+cd "$(dirname "$0")/.."
+xgettext --language=C --keyword=tr --from-code=UTF-8 --no-location \
+    --package-name=sway-tweaks --msgid-bugs-address=https://github.com/nielsonrolim/sway-tweaks/issues \
+    -o po/sway-tweaks.pot sway-tweaks/src/*.rs
+for po in po/*.po; do
+    [ -e "$po" ] || continue
+    msgmerge --quiet --update --backup=none --no-fuzzy-matching "$po" po/sway-tweaks.pot
+done

@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Sway Tweaks
+GenericName=Sway Settings
+GenericName[pt_BR]=Configurações do Sway
+GenericName[es]=Configuración de Sway
+Comment=Borders, gaps, focus and workspaces of Sway
+Comment[pt_BR]=Bordas, espaçamentos, foco e áreas de trabalho do Sway
+Comment[es]=Bordes, espacios, foco y áreas de trabajo de Sway
+Exec=sway-tweaks
+TryExec=sway-tweaks
+Icon=io.github.nielsonrolim.SwayTweaks
+Terminal=false
+Categories=Settings;DesktopSettings;GTK;
+Keywords=sway;gaps;borders;focus;tiling;workspace;
+Keywords[pt_BR]=sway;espaçamento;bordas;foco;janelas;área de trabalho;
+Keywords[es]=sway;espacios;bordes;foco;ventanas;área de trabajo;
+StartupNotify=true

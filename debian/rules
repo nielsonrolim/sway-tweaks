@@ -1,0 +1,34 @@
+#!/usr/bin/make -f
+# Os crates vêm do vendor/ do tarball de origem (packaging/make-orig.sh): o OBS compila sem rede. Sem a pasta (um
+# build local do repositório), o cargo baixa os crates.
+export DH_VERBOSE = 1
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+export CARGO_TARGET_DIR = $(CURDIR)/debian/cargo-target
+# O cargo não lê o DEB_BUILD_OPTIONS: o parallel=N vira o CARGO_BUILD_JOBS (um já definido vale mais)
+ifeq (,$(strip $(CARGO_BUILD_JOBS)))
+DEB_PARALLEL := $(patsubst parallel=%,%,$(lastword $(filter parallel=%,$(DEB_BUILD_OPTIONS))))
+ifneq (,$(DEB_PARALLEL))
+override export CARGO_BUILD_JOBS = $(DEB_PARALLEL)
+else
+unexport CARGO_BUILD_JOBS
+endif
+endif
+OFFLINE := $(if $(wildcard vendor),--offline,)
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build --release --locked $(OFFLINE) -p sway-tweaks
+
+# A lógica sem tela; o teste da janela fica no repositório (tests/headless.sh)
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cargo test --release --locked $(OFFLINE) -p sway-tweaks-logic
+endif
+
+override_dh_auto_install:
+	packaging/install-tree.sh $(CURDIR)/debian/sway-tweaks $(CARGO_TARGET_DIR)/release
+
+override_dh_auto_clean:
+	rm -rf debian/cargo-home debian/cargo-target

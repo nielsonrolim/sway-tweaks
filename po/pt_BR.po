@@ -1,0 +1,289 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: sway-tweaks\n"
+"Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
+"POT-Creation-Date: 2026-12-06 10:53+0000\n"
+"Language-Team: Brazilian Portuguese\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Sway refused the new settings; nothing was saved."
+msgstr "O Sway recusou os ajustes novos; nada foi gravado."
+
+msgid "Internal error"
+msgstr "Erro interno"
+
+msgid "Invalid value"
+msgstr "Valor inválido"
+
+msgid "Restore: remove this setting from Sway Tweaks"
+msgstr "Restaurar: tirar este ajuste do Sway Tweaks"
+
+msgid "Set again in {file}, line {line}, which wins over this setting"
+msgstr ""
+"Definido de novo em {file}, linha {line}, que vale mais que este ajuste"
+
+msgid "No border"
+msgstr "Sem borda"
+
+msgid "Line"
+msgstr "Linha"
+
+msgid "Title bar"
+msgstr "Barra de título"
+
+msgid "Border"
+msgstr "Borda"
+
+msgid "Background"
+msgstr "Fundo"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Indicator"
+msgstr "Indicador"
+
+msgid "Window border"
+msgstr "Borda da janela"
+
+msgid "Border of tiled windows"
+msgstr "Borda das janelas lado a lado"
+
+msgid "Border of floating windows"
+msgstr "Borda das janelas flutuantes"
+
+msgid "Hide borders at the screen edges"
+msgstr "Esconder as bordas nas beiradas da tela"
+
+msgid "Never"
+msgstr "Nunca"
+
+msgid "Left and right"
+msgstr "Esquerda e direita"
+
+msgid "Top and bottom"
+msgstr "Em cima e embaixo"
+
+msgid "All edges"
+msgstr "Todas as beiradas"
+
+msgid "With a single window"
+msgstr "Com uma janela só"
+
+msgid "With a single window and no gaps"
+msgstr "Com uma janela só e sem espaçamento"
+
+msgid "Hide the border of a single window"
+msgstr "Esconder a borda de uma janela sozinha"
+
+msgid "Always"
+msgstr "Sempre"
+
+msgid "When there are no gaps"
+msgstr "Quando não há espaçamento"
+
+msgid "Border colours follow the Swaydesk theme."
+msgstr "As cores das bordas seguem o tema do Swaydesk."
+
+msgid "Open Theme"
+msgstr "Abrir o Tema"
+
+msgid "Border colours: border, background, text, indicator and window border"
+msgstr "Cores das bordas: borda, fundo, texto, indicador e borda da janela"
+
+msgid "Focused window"
+msgstr "Janela com o foco"
+
+msgid "Focused window of another group"
+msgstr "Janela com o foco de outro grupo"
+
+msgid "Other windows"
+msgstr "As outras janelas"
+
+msgid "Urgent window"
+msgstr "Janela urgente"
+
+msgid "Gaps between windows"
+msgstr "Espaçamento entre as janelas"
+
+msgid "Gaps at the screen edges"
+msgstr "Espaçamento nas beiradas da tela"
+
+msgid "Gaps with a single window"
+msgstr "Espaçamento com uma janela só"
+
+msgid "Keep the gaps"
+msgstr "Manter o espaçamento"
+
+msgid "No gaps"
+msgstr "Sem espaçamento"
+
+msgid "Only the outer gaps"
+msgstr "Só o espaçamento de fora"
+
+msgid "Focus follows the mouse"
+msgstr "O foco segue o mouse"
+
+msgid "Yes"
+msgstr "Sim"
+
+msgid "No"
+msgstr "Não"
+
+msgid "Always, even across screens"
+msgstr "Sempre, até entre telas"
+
+msgid "Move the mouse with the focus"
+msgstr "Levar o mouse junto com o foco"
+
+msgid "To another screen"
+msgstr "Para outra tela"
+
+msgid "To the focused window"
+msgstr "Para a janela com o foco"
+
+msgid "When a window asks for attention"
+msgstr "Quando uma janela pede atenção"
+
+msgid "Mark it as urgent"
+msgstr "Marcar como urgente"
+
+msgid "Focus it"
+msgstr "Dar o foco a ela"
+
+msgid "Focus it if it is visible"
+msgstr "Dar o foco se ela estiver à vista"
+
+msgid "Do nothing"
+msgstr "Não fazer nada"
+
+msgid "None"
+msgstr "Nenhuma"
+
+msgid "Left button moves"
+msgstr "O botão esquerdo move"
+
+msgid "Right button moves"
+msgstr "O botão direito move"
+
+msgid "Key to move and resize windows with the mouse"
+msgstr "Tecla para mover e redimensionar janelas com o mouse"
+
+msgid "Layout of new workspaces"
+msgstr "Layout das áreas de trabalho novas"
+
+msgid "Side by side"
+msgstr "Lado a lado"
+
+msgid "Stacked"
+msgstr "Empilhado"
+
+msgid "Tabbed"
+msgstr "Em abas"
+
+msgid "Switching to the current workspace goes back to the previous one"
+msgstr "Ir para a área de trabalho atual volta para a anterior"
+
+msgid "Automatic tiling"
+msgstr "Organização automática"
+
+msgid "None (install the {package} package)"
+msgstr "Nenhuma (instale o pacote {package})"
+
+msgid "Spiral"
+msgstr "Espiral"
+
+msgid ""
+"Your own Sway config already starts autotiling; Sway Tweaks leaves it alone."
+msgstr ""
+"O seu config do Sway já inicia o autotiling; o Sway Tweaks não mexe nele."
+
+msgid "Windows that open floating (by app ID)"
+msgstr "Janelas que abrem flutuando (pelo ID do app)"
+
+msgid "Add"
+msgstr "Adicionar"
+
+msgid "The app ID of an open window: swaymsg -t get_tree, \"app_id\""
+msgstr "O ID do app de uma janela aberta: swaymsg -t get_tree, \"app_id\""
+
+msgid "An app ID has only letters, digits, '.', '-' and '_'."
+msgstr "Um ID de app só tem letras, números, '.', '-' e '_'."
+
+msgid "Remove"
+msgstr "Tirar"
+
+msgid "Remove the rule for {app_id}?"
+msgstr "Tirar a regra de {app_id}?"
+
+msgid ""
+"Sway can only forget a rule by reloading its config: the bar and the "
+"programs started with exec_always restart."
+msgstr ""
+"O Sway só esquece uma regra recarregando o config: a barra e os programas "
+"iniciados com exec_always reiniciam."
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Remove and reload"
+msgstr "Tirar e recarregar"
+
+msgid "Add the line and reload Sway"
+msgstr "Acrescentar a linha e recarregar o Sway"
+
+msgid "Not now"
+msgstr "Agora não"
+
+msgid ""
+"Sway reads {config}, which i3 also reads and which cannot take Sway-only "
+"settings. To use them, add this line to a config that only Sway reads:"
+msgstr ""
+"O Sway lê {config}, que o i3 também lê e que não aceita ajustes só do Sway. "
+"Para usá-los, acrescente esta linha a um config que só o Sway lê:"
+
+msgid ""
+"Sway was started with {config}. To use these settings, add this line at the "
+"end of it:"
+msgstr ""
+"O Sway foi aberto com {config}. Para usar estes ajustes, acrescente esta linha "
+"no fim dele:"
+
+msgid ""
+"Sway does not read these settings yet. To use them, add this line at the end "
+"of {config}:"
+msgstr ""
+"O Sway ainda não lê estes ajustes. Para usá-los, acrescente esta linha no "
+"fim de {config}:"
+
+msgid ""
+"Sway does not read these settings yet. Sway Tweaks can add this line at the "
+"end of {config}:"
+msgstr ""
+"O Sway ainda não lê estes ajustes. O Sway Tweaks pode acrescentar esta linha "
+"no fim de {config}:"
+
+msgid "Sway Tweaks"
+msgstr "Sway Tweaks"
+
+msgid "Some changes apply after Sway reloads its config."
+msgstr "Algumas mudanças valem depois que o Sway recarrega o config."
+
+msgid "Reload Sway"
+msgstr "Recarregar o Sway"
+
+msgid "Windows and borders"
+msgstr "Janelas e bordas"
+
+msgid "Gaps"
+msgstr "Espaçamentos"
+
+msgid "Focus and mouse"
+msgstr "Foco e mouse"
+
+msgid "Workspaces and layout"
+msgstr "Áreas de trabalho e layout"
