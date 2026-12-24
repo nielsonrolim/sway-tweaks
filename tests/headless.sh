@@ -40,7 +40,9 @@ start() {
     swaymsg -q "output * mode 1280x800"
     /t/sway-tweaks >>"$out/app.log" 2>&1 &
     app_pid=$!
-    sleep 3
+    # A janela pode demorar numa máquina ocupada; depois dela, a primeira leitura do config
+    for i in $(seq 75); do swaymsg -t get_tree | grep -q '"app_id": "io.github.nielsonrolim.SwayTweaks"' && break; sleep 0.2; done
+    sleep 2
 }
 stop() {
     kill "$app_pid" "$sway_pid" 2>/dev/null
@@ -62,12 +64,30 @@ vp move 1241 82 click
 check "the border is saved" grep -qx 'default_border normal 3' "$ours"
 check "the border applies at once" sh -c 'swaymsg -t get_tree | grep -q "\"current_border_width\": 3"'
 
+# O Restaurar aparece com a primeira mudança: o controle não pode sair de baixo do ponteiro parado
+vp click
+check "a second click with the pointer still adds one more" grep -qx 'default_border normal 4' "$ours"
+shot 2-second-click
+
+# O mesmo com um ponteiro só, parado, num ajuste que não mexe na janela do app: sem um movimento do Sway, o GTK só
+# acha o controle se ele não tiver ficado insensível durante a gravação. (Cada vp cria um ponteiro novo, que já é um
+# movimento; mudar a borda da própria janela também.)
+/t/vp --size 1280x800 move 1241 128 sleep 300 click sleep 1500 click sleep 1500 click sleep 1500 click sleep 1500
+check "four clicks with one still pointer all count" grep -qx 'default_floating_border normal 6' "$ours"
+shot 2-still-pointer
+# No ritmo da espera do app (400 ms), a gravação de um clique termina no meio do seguinte: o controle não pode voltar
+# ao valor gravado. Uma falha aqui pode não se repetir a cada vez
+/t/vp --size 1280x800 move 1241 128 sleep 300 $(for i in 1 2 3 4 5 6 7 8 9 10; do echo click sleep 380; done)
+sleep 1.5
+check "clicks at the pace of the saves all count" grep -qx 'default_floating_border normal 16' "$ours"
+
 # 3. Espaçamentos: + entre janelas, depois restaurar
 vp move 37 108 click
 vp move 1240 82 click
 check "the inner gap is saved" grep -qx 'gaps inner 1' "$ours"
 shot 3-gaps
-vp move 1241 82 click
+# O Restaurar fica à esquerda do controle
+vp move 1119 82 click
 check "restore removes the line" sh -c "! grep -q '^gaps' '$ours'"
 
 # 4. Áreas de trabalho: o vai e volta e uma regra de flutuar
@@ -94,9 +114,22 @@ check "removing asks first" grep -q 'app_id="^foot\[.\]test-1\$"' "$ours"
 vp move 774 454 click
 sleep 1
 check "removing after the answer takes the rule out" sh -c "! grep -q for_window '$ours'"
-check "Sway still has the other settings after the reload" sh -c 'swaymsg -t get_tree | grep -q "\"current_border_width\": 3"'
+check "Sway still has the other settings after the reload" sh -c 'swaymsg -t get_tree | grep -q "\"current_border_width\": 4"'
 
 echo "--- 40-sway-tweaks.conf"; cat "$ours"
+stop
+
+# 6b. Um clique antes da primeira leitura: os controles ainda mostram o que o GTK põe neles, e gravar dali trocaria a
+# borda do usuário. Um FIFO no lugar do arquivo do app segura essa leitura (o config não o inclui: o Sway não espera)
+fresh_home
+mkdir -p "${ours%/*}" && mkfifo "$ours"
+start
+/t/vp --size 1280x800 move 1241 240 sleep 300 click sleep 800
+shot 6b-before-the-first-read
+timeout 5 sh -c ": >'$ours'" || fail "the first read was waiting for the FIFO"
+sleep 2
+check "a click before the first read saves nothing" sh -c "[ -p '$ours' ] || ! grep -q border '$ours'"
+shot 6b-after
 stop
 
 # 7. Sway aberto com -c: a linha vai para esse arquivo, e nada de ~/.config/sway/config
@@ -114,7 +147,7 @@ vp move 1241 82 click
 check "with sway -c the app's file is read after the include" sh -c 'swaymsg -t get_tree | grep -q "\"current_border_width\": 3"'
 shot 7-sway-c-after
 # Duas mudanças seguidas: a segunda espera a gravação da primeira, e o arquivo fica com as duas
-/t/vp --size 1280x800 move 1194 82 click
+/t/vp --size 1280x800 move 1241 82 click
 /t/vp --size 1280x800 move 1241 128 click
 sleep 4
 check "two changes in a row both stay in the file" sh -c "grep -qx 'default_border normal 4' '$ours' && grep -qx 'default_floating_border normal 3' '$ours'"
@@ -141,6 +174,35 @@ vp move 134 124 click
 sleep 2
 check "an i3 config is left alone" sh -c "[ \"\$(md5sum <'$HOME/.i3/config')\" = '$before' ] && [ ! -e '$HOME/.config/sway/config' ]"
 stop
+
+# 11. Uma gravação lenta (o sway -C de uma máquina ocupada): o que se muda durante ela também conta
+fresh_home
+mkdir -p "$HOME/.config/sway" "$HOME/bin"
+cp /etc/sway/config "$HOME/.config/sway/config"
+real=$(command -v sway)
+printf '#!/bin/sh\ncase " $* " in *" -C "*) sleep 1.2 ;; esac\nexec %s "$@"\n' "$real" >"$HOME/bin/sway"
+chmod +x "$HOME/bin/sway"
+PATH=$HOME/bin:$PATH
+start
+# A faixa do include: clicada com a borda ainda gravando, ela espera e acrescenta a linha
+one() { /t/vp --size 1280x800 "$@"; }
+one move 1241 176 sleep 300 click sleep 700 move 134 124 sleep 200 click sleep 200
+sleep 5
+check "the include line asked for during a save is added" sh -c "tail -1 '$HOME/.config/sway/config' | grep -qx 'include ~/.config/sway/config.d/\*'"
+shot 11-include-during-a-save
+# Dois ajustes, o segundo mudado com o primeiro gravando
+one move 1241 82 sleep 300 click sleep 1000 click sleep 1000 click sleep 100 move 1241 128 sleep 100 click sleep 100 click
+sleep 4
+check "clicks on two settings during slow saves all count" sh -c "grep -qx 'default_border normal 6' '$ours' && grep -qx 'default_floating_border normal 4' '$ours'"
+shot 11-two-settings
+# Fechar com uma gravação em curso e outra mudança à espera
+one move 1241 128 sleep 300 click sleep 700 click sleep 100
+swaymsg -q '[app_id="io.github.nielsonrolim.SwayTweaks"] kill'
+sleep 4
+check "a change made just before closing is saved" grep -qx 'default_floating_border normal 6' "$ours"
+check "the app ends after that save" sh -c "! kill -0 $app_pid 2>/dev/null || grep -q 'State:.Z' /proc/$app_pid/status"
+stop
+PATH=${PATH#*:}
 
 # 10. Organização automática no Sway puro: Espiral e depois Nenhuma, na mesma janela. O autotiling falso demora
 # para virar "autotiling" (como o Python começando): o app tem de achá-lo ao parar, não no retrato de antes

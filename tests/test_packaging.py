@@ -68,8 +68,8 @@ class DependenciesTests(unittest.TestCase):
         # O snapshot entra no topo com a data do commit: a entrada da versão tem de ser mais antiga (o lintian)
         text = (ROOT / "debian/changelog").read_text(encoding="utf-8")
         released = datetime.strptime(re.search(r">  (.*\+0000)", text).group(1), "%a, %d %b %Y %H:%M:%S %z")
-        first_commit = int(subprocess.run(["git", "-C", str(ROOT), "log", "--reverse", "--format=%ct"], capture_output=True, text=True).stdout.split()[0])
-        self.assertLess(released.timestamp(), first_commit)
+        commit = int(subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct"], capture_output=True, text=True, check=True).stdout)
+        self.assertLess(released.timestamp(), commit)
 
     def test_the_debian_changelog_and_the_metainfo_release_share_the_day(self):
         text = (ROOT / "debian/changelog").read_text(encoding="utf-8")

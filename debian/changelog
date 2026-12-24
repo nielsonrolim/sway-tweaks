@@ -1,3 +1,11 @@
+sway-tweaks (0.1.1-1) unstable; urgency=medium
+
+  * A second click on a control no longer undoes the first change, and clicks
+    in a row all count, with the mouse still too.
+  * Closing the window right after a change no longer drops it.
+
+ -- Nielson Rolim <nielsonrolim@users.noreply.github.com>  Wed, 23 Dec 2026 00:00:00 +0000
+
 sway-tweaks (0.1.0-1) unstable; urgency=medium
 
   * First release.

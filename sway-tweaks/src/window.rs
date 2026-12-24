@@ -219,7 +219,6 @@ fn save_and_apply(ours: &Path, tweaks: &Tweaks, commands: &[String]) -> Vec<Stri
 
 pub struct Tweaker {
     window: gtk4::ApplicationWindow,
-    body: gtk4::Box,
     state: RefCell<State>,
     /// Enquanto os controles são atualizados pelo app, as mudanças deles não gravam nada.
     updating: Cell<bool>,
@@ -228,6 +227,10 @@ pub struct Tweaker {
     reload_bar: gtk4::Revealer,
     /// Um trabalho na thread por vez: o seguinte espera na fila e começa do estado que o anterior deixou.
     busy: Cell<bool>,
+    /// Os números mudados há pouco que o `debounced` ainda não mandou gravar.
+    pending: Cell<usize>,
+    /// A janela foi fechada com algo por gravar: some já, e termina depois da última gravação.
+    closing: Cell<bool>,
     /// O que chegou durante um trabalho; de um mesmo ajuste, só o último valor.
     queue: RefCell<Vec<(Option<Key>, Box<dyn FnOnce(&Rc<Tweaker>)>)>>,
 }
@@ -251,8 +254,22 @@ impl Tweaker {
         self.error.set_visible(!errors.is_empty());
     }
 
-    fn set_state(&self, state: State) {
-        *self.state.borrow_mut() = state;
+    /// Nada em curso nem por gravar.
+    fn idle(&self) -> bool {
+        !self.busy.get() && self.pending.get() == 0
+    }
+
+    /// Redesenha quando não há nada em curso nem por gravar: antes disso, um controle que a pessoa ainda está mudando
+    /// voltaria ao valor já gravado, e o clique seguinte contaria a partir dele.
+    fn settle(&self) {
+        if !self.idle() {
+            return;
+        }
+        // Aberta de novo enquanto gravava (o present do activate), ela fica
+        if self.closing.replace(false) && !self.window.is_visible() {
+            self.window.destroy();
+            return;
+        }
         self.redraw();
     }
 
@@ -266,15 +283,16 @@ impl Tweaker {
         self.updating.set(false);
     }
 
-    /// Roda `work` numa thread com a janela insensível, e depois `done` com o resultado e o config lido de
-    /// novo.
+    /// Roda `work` numa thread, e depois `done` com o resultado e o config lido de novo. O que o usuário mexer no
+    /// meio espera na fila (`when_free`). A janela continua sensível, menos na primeira leitura (no `open`): um
+    /// controle que fica insensível sai de baixo do ponteiro para o GTK até o próximo movimento, e o clique seguinte
+    /// com o mouse parado se perderia.
     fn in_background<T: Send + 'static>(
         self: &Rc<Self>,
         work: impl FnOnce() -> T + Send + 'static,
         done: impl FnOnce(&Rc<Self>, T) + 'static,
     ) {
         self.busy.set(true);
-        self.body.set_sensitive(false);
         let paths = self.state.borrow().paths.clone();
         let handle = gio::spawn_blocking(move || {
             let result = work();
@@ -285,10 +303,9 @@ impl Tweaker {
             let outcome = handle.await;
             let Some(app) = weak.upgrade() else { return };
             app.busy.set(false);
-            app.body.set_sensitive(true);
             match outcome {
                 Ok((result, state)) => {
-                    app.set_state(state);
+                    *app.state.borrow_mut() = state;
                     done(&app, result);
                 }
                 Err(_) => app.show_errors(&[tr("Internal error")]),
@@ -303,6 +320,7 @@ impl Tweaker {
                 let Some((_, f)) = next else { break };
                 f(&app);
             }
+            app.settle();
         });
     }
 
@@ -362,20 +380,27 @@ impl Tweaker {
 }
 
 /// Espera o controle parar (um + segurado, digitar um número) antes de gravar: só o último valor chega, o
-/// que o controle tinha no sinal (uma redesenhada no meio não o troca).
-fn debounced<T: 'static>(f: impl Fn(T) + 'static) -> impl Fn(T) {
+/// que o controle tinha no sinal. Até lá, a mudança conta em `pending`, e nada é redesenhado por cima dela.
+fn debounced<T: 'static>(app: &Rc<Tweaker>, f: impl Fn(&Rc<Tweaker>, T) + 'static) -> impl Fn(T) {
+    let weak = Rc::downgrade(app);
+    let waiting = Rc::new(Cell::new(false));
     let generation = Rc::new(Cell::new(0u64));
     let f = Rc::new(f);
     move |value: T| {
+        let Some(app) = weak.upgrade() else { return };
+        if !waiting.replace(true) {
+            app.pending.set(app.pending.get() + 1);
+        }
         generation.set(generation.get() + 1);
         let mine = generation.get();
-        let (generation, f) = (generation.clone(), f.clone());
-        let mut value = Some(value);
+        let (generation, f, weak, waiting) = (generation.clone(), f.clone(), weak.clone(), waiting.clone());
         glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
+            let Some(app) = weak.upgrade() else { return };
             if generation.get() == mine {
-                if let Some(value) = value.take() {
-                    f(value);
-                }
+                waiting.set(false);
+                app.pending.set(app.pending.get() - 1);
+                f(&app, value);
+                app.settle();
             }
         });
     }
@@ -397,17 +422,18 @@ fn page() -> gtk4::Box {
     page
 }
 
-/// Uma linha: o nome, o controle, o aviso de conflito e o botão de restaurar.
+/// Uma linha: o nome, o botão de restaurar, o controle e o aviso de conflito. O restaurar aparece com a primeira
+/// mudança: antes do controle, para este não sair de baixo do ponteiro e o clique seguinte não a desfazer.
 fn row(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, control: &impl IsA<gtk4::Widget>) {
     let line = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
     let name = label(title);
     name.set_hexpand(true);
     line.append(&name);
-    line.append(control);
     let restore = gtk4::Button::from_icon_name("edit-undo-symbolic");
     restore.set_tooltip_text(Some(&tr("Restore: remove this setting from Sway Tweaks")));
     restore.add_css_class("flat");
     line.append(&restore);
+    line.append(control);
     let warning = label("");
     warning.add_css_class("warning");
     warning.add_css_class("caption");
@@ -460,15 +486,17 @@ fn choice(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, options: V
     }));
 }
 
+/// O mesmo valor não é posto de novo: isso apagaria um número digitado e ainda sem o Enter.
+fn show_number(spin: &gtk4::SpinButton, value: f64) {
+    if spin.value() != value {
+        spin.set_value(value);
+    }
+}
+
 fn number(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, min: f64, max: f64) {
     let spin = gtk4::SpinButton::with_range(min, max, 1.0);
     row(app, page, key, title, &spin);
-    let weak = Rc::downgrade(app);
-    let send = debounced(move |value: String| {
-        if let Some(app) = weak.upgrade() {
-            app.change(key, Some(value));
-        }
-    });
+    let send = debounced(app, move |app, value: String| app.change(key, Some(value)));
     let weak = Rc::downgrade(app);
     spin.connect_value_changed(move |s| {
         if weak.upgrade().is_some_and(|app| !app.updating.get()) {
@@ -477,7 +505,7 @@ fn number(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, min: f64, 
     });
     app.refreshers.borrow_mut().push(Box::new(move |state: &State| {
         if let Ok(n) = state.effective(key).parse::<f64>() {
-            spin.set_value(n);
+            show_number(&spin, n);
         }
     }));
 }
@@ -523,12 +551,7 @@ fn border(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str) {
             app.change(key, Some(v()));
         }
     });
-    let weak = Rc::downgrade(app);
-    let later = debounced(move |value: String| {
-        if let Some(app) = weak.upgrade() {
-            app.change(key, Some(value));
-        }
-    });
+    let later = debounced(app, move |app, value: String| app.change(key, Some(value)));
     let weak = Rc::downgrade(app);
     width.connect_value_changed(move |_| {
         if weak.upgrade().is_some_and(|app| !app.updating.get()) {
@@ -543,7 +566,7 @@ fn border(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str) {
         }
         width.set_sensitive(words.first() != Some(&"none"));
         if let Some(n) = words.get(1).and_then(|w| w.parse::<f64>().ok()) {
-            width.set_value(n);
+            show_number(&width, n);
         }
     }));
 }
@@ -939,6 +962,24 @@ fn remove_float_rule(app: &Rc<Tweaker>, app_id: String) {
     );
 }
 
+/// Acrescenta a linha e recarrega. Um segundo clique, que esperou o primeiro terminar, já a encontra.
+fn include_now(app: &Rc<Tweaker>) {
+    let (main, paths) = {
+        let state = app.state.borrow();
+        if state.read {
+            return;
+        }
+        (state.main.clone(), state.paths.clone())
+    };
+    app.in_background(
+        move || match add_include(main.as_deref(), &paths) {
+            Ok(()) => sway::command("reload"),
+            Err(e) => vec![e],
+        },
+        |app, errors| app.show_errors(&errors),
+    );
+}
+
 /// No Sway puro, o config em uso não lê a pasta do app: perguntar uma vez e acrescentar a linha.
 fn include_bar(app: &Rc<Tweaker>) -> gtk4::Box {
     let bar = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
@@ -966,28 +1007,16 @@ fn include_bar(app: &Rc<Tweaker>) -> gtk4::Box {
     let declined = Rc::new(Cell::new(false));
     let weak = Rc::downgrade(app);
     yes.connect_clicked(move |_| {
-        let Some(app) = weak.upgrade() else { return };
-        if app.busy.get() {
-            return;
+        if let Some(app) = weak.upgrade() {
+            app.when_free(None, include_now);
         }
-        let (main, paths) = {
-            let state = app.state.borrow();
-            (state.main.clone(), state.paths.clone())
-        };
-        app.in_background(
-            move || match add_include(main.as_deref(), &paths) {
-                Ok(()) => sway::command("reload"),
-                Err(e) => vec![e],
-            },
-            |app, errors| app.show_errors(&errors),
-        );
     });
     let d = declined.clone();
     let weak = Rc::downgrade(app);
     no.connect_clicked(move |_| {
         d.set(true);
         if let Some(app) = weak.upgrade() {
-            app.redraw();
+            app.settle();
         }
     });
     let bar_ = bar.clone();
@@ -1081,13 +1110,14 @@ pub fn open(application: &gtk4::Application) -> Rc<Tweaker> {
     let body = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     let app = Rc::new(Tweaker {
         window: window.clone(),
-        body: body.clone(),
         state: RefCell::new(State::empty(paths)),
         updating: Cell::new(false),
         refreshers: RefCell::new(Vec::new()),
         error: error.clone(),
         reload_bar: reload_bar.clone(),
         busy: Cell::new(false),
+        pending: Cell::new(0),
+        closing: Cell::new(false),
         queue: RefCell::new(Vec::new()),
     });
     let reload_line = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
@@ -1097,6 +1127,15 @@ pub fn open(application: &gtk4::Application) -> Rc<Tweaker> {
     let reload_text = label(&tr("Some changes apply after Sway reloads its config."));
     reload_text.set_hexpand(true);
     reload_line.append(&reload_text);
+    let weak = Rc::downgrade(&app);
+    window.connect_close_request(move |window| match weak.upgrade() {
+        Some(app) if !app.idle() => {
+            app.closing.set(true);
+            window.set_visible(false);
+            glib::Propagation::Stop
+        }
+        _ => glib::Propagation::Proceed,
+    });
     let reload_button = gtk4::Button::with_label(&tr("Reload Sway"));
     let weak = Rc::downgrade(&app);
     reload_button.connect_clicked(move |_| {
@@ -1133,7 +1172,12 @@ pub fn open(application: &gtk4::Application) -> Rc<Tweaker> {
     body.append(&error);
     window.set_child(Some(&body));
     window.present();
-    // A primeira leitura também na thread: a janela aparece logo, insensível até lá
-    app.in_background(|| (), move |app, ()| app.show_errors(&first_errors));
+    // A primeira leitura também na thread: a janela aparece logo, insensível até lá, porque os controles ainda não
+    // mostram o config, e um clique gravaria um valor calculado do que o GTK põe neles
+    body.set_sensitive(false);
+    app.in_background(|| (), move |app, ()| {
+        body.set_sensitive(true);
+        app.show_errors(&first_errors);
+    });
     app
 }
