@@ -165,8 +165,8 @@ vp move 1241 82 click
 check "with sway -c the app's file is read after the include" sh -c 'swaymsg -t get_tree | grep -q "\"current_border_width\": 3"'
 shot 7-sway-c-after
 # Duas mudanças seguidas: a segunda espera a gravação da primeira, e o arquivo fica com as duas
-/t/vp --size 1280x800 move 1241 82 click
-/t/vp --size 1280x800 move 1241 128 click
+# Um ponteiro só: com dois, um logo depois do outro, o segundo clique às vezes se perdia numa máquina ocupada
+/t/vp --size 1280x800 move 1241 82 click move 1241 128 click
 sleep 4
 check "two changes in a row both stay in the file" sh -c "grep -qx 'default_border normal 4' '$ours' && grep -qx 'default_floating_border normal 3' '$ours'"
 shot 7-two-changes
@@ -287,6 +287,15 @@ type_text 'touch /tmp/k4'
 vp move 1230 304 click
 shot 11-later-file-wins
 check "keys set in a later file are refused" sh -c "! grep -q 'Mod4+w' '$ours'"
+
+# Uma que a pessoa pôs lá com a janela já aberta: o app lê o config de novo antes de gravar
+echo 'bindsym Mod4+z exec true' >>"$HOME/.config/sway/config.d/99-local.conf"
+vp move 770 166 click
+press -M logo -k z -m logo
+vp move 1230 304 click
+sleep 1
+shot 11-set-meanwhile
+check "keys set there with the window open are refused too" sh -c "! grep -q 'Mod4+z' '$ours'"
 
 # Tirar vale na hora
 rm -f /tmp/k1

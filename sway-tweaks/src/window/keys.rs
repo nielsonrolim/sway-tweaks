@@ -119,6 +119,7 @@ fn new_shortcut(app: &Rc<Tweaker>, page: &gtk4::Box) {
 
     capture(app, &keys, &chosen);
     let weak = Rc::downgrade(app);
+    let reading = Rc::new(Cell::new(false));
     let adder = Rc::new(move || {
         let Some(app) = weak.upgrade() else { return };
         let Some(combo) = chosen.borrow().clone() else {
@@ -130,18 +131,25 @@ fn new_shortcut(app: &Rc<Tweaker>, page: &gtk4::Box) {
             app.show_errors(&[explain(why)]);
             return;
         }
-        let variable = shortcuts::config_variable(&app.state.borrow().directives, &text);
-        if let Some(name) = variable {
-            let why = tr("Sway would put its own {name} in this command. Use another name, or a script.");
-            app.show_errors(&[why.replace("{name}", &name)]);
+        // Um segundo clique durante a leitura pediria o mesmo atalho de novo
+        if reading.replace(true) {
             return;
         }
-        let (keys, chosen, what, command) = (keys.clone(), chosen.clone(), what.clone(), command.clone());
-        ask_and_add(&app, combo, text, move || {
-            chosen.replace(None);
-            keys.set_label(&tr("Choose the keys"));
-            what.set_selected(0);
-            command.set_text("");
+        let (keys, chosen, what, command, reading) = (keys.clone(), chosen.clone(), what.clone(), command.clone(), reading.clone());
+        with_fresh_config(&app, move |app| {
+            reading.set(false);
+            let variable = shortcuts::config_variable(&app.state.borrow().directives, &text);
+            if let Some(name) = variable {
+                let why = tr("Sway would put its own {name} in this command. Use another name, or a script.");
+                app.show_errors(&[why.replace("{name}", &name)]);
+                return;
+            }
+            ask_and_add(app, combo, text, move || {
+                chosen.replace(None);
+                keys.set_label(&tr("Choose the keys"));
+                what.set_selected(0);
+                command.set_text("");
+            });
         });
     });
     add.connect_clicked(move |_| adder());
@@ -248,6 +256,11 @@ fn needs_terminal(id: &str) -> bool {
             let file = glib::KeyFile::new();
             file.load_from_file(path, glib::KeyFileFlags::NONE).is_ok() && file.boolean("Desktop Entry", "Terminal").unwrap_or(false)
         })
+}
+
+/// Lê o config de novo antes de `f`: a pessoa pode ter mudado um arquivo com a janela aberta.
+fn with_fresh_config(app: &Rc<Tweaker>, f: impl FnOnce(&Rc<Tweaker>) + 'static) {
+    app.when_free(None, move |app| app.in_background(|| (), move |app, ()| f(app)));
 }
 
 /// Uma combinação em uso: a que valeria sobre a nossa não se grava; a outra, só depois de perguntar.

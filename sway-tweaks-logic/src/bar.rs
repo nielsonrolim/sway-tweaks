@@ -263,10 +263,10 @@ pub fn which(directives: &[Directive], ours: &Path, in_file: Option<&str>) -> Wh
             _ => {}
         }
     }
-    if in_file.is_some_and(|id| !bars.iter().any(|b| b.id == id && !b.after)) {
+    if let Some(in_file) = in_file.filter(|id| !bars.iter().any(|b| b.id == *id && !b.after)) {
         // A barra continua no config, só que lida depois: dizer que ela sumiu mandaria o usuário procurar o que não falta
         return match bars.as_slice() {
-            [Found { after: true, program: None, .. }] => Which::AfterOurs,
+            [Found { after: true, program: None, id }] if id == in_file => Which::AfterOurs,
             _ => Which::Orphan,
         };
     }
@@ -492,6 +492,13 @@ mod tests {
         let ours = "bar bar-0 {\n    mode hide\n}\n";
         assert_eq!(which_of("gone", INCLUDE, ours, ""), Which::Orphan);
         assert_eq!(which_of("renamed", &format!("bar main {{\n position top\n}}\n{INCLUDE}"), ours, ""), Which::Orphan);
+    }
+
+    #[test]
+    fn another_bar_after_our_file_is_not_the_one_our_settings_are_for() {
+        // Mover a linha não resolveria: o bloco da bar-0 continuaria a abrir outra barra
+        let ours = "bar bar-0 {\n    mode hide\n}\n";
+        assert_eq!(which_of("other-after", &format!("{INCLUDE}bar main {{\n position top\n}}\n"), ours, ""), Which::Orphan);
     }
 
     #[test]
