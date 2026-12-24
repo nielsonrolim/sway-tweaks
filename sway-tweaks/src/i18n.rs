@@ -110,7 +110,19 @@ mod tests {
 
     #[test]
     fn every_string_is_translated_with_its_placeholders() {
-        let sources = [include_str!("window.rs"), include_str!("main.rs")].concat();
+        // Todo .rs do app, menos este (os exemplos do teste)
+        let mut folders = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
+        let mut sources = String::new();
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("src/i18n.rs") {
+                    sources += &std::fs::read_to_string(path).unwrap();
+                }
+            }
+        }
         let wanted: Vec<String> = sources
             .match_indices("tr(\"")
             .map(|(i, _)| {

@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 xgettext --language=C --keyword=tr --from-code=UTF-8 --no-location \
     --package-name=sway-tweaks --msgid-bugs-address=https://github.com/nielsonrolim/sway-tweaks/issues \
-    -o po/sway-tweaks.pot sway-tweaks/src/*.rs
+    -o po/sway-tweaks.pot sway-tweaks/src/*.rs sway-tweaks/src/window/*.rs
 for po in po/*.po; do
     [ -e "$po" ] || continue
     msgmerge --quiet --update --backup=none --no-fuzzy-matching "$po" po/sway-tweaks.pot

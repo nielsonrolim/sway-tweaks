@@ -198,6 +198,15 @@ class ObsPkgbuildTests(unittest.TestCase):
                 self.load().render("pkgver=0.1.0\n", "0.1.0", tarball)
 
 
+class TranslationTests(unittest.TestCase):
+    def test_po_update_reads_every_source_with_a_translated_text(self):
+        line = re.search(r"-o po/sway-tweaks\.pot (.*)", (ROOT / "po/update").read_text(encoding="utf-8")).group(1)
+        read = {path for pattern in line.split() for path in ROOT.glob(pattern)}
+        used = {p for p in (ROOT / "sway-tweaks/src").rglob("*.rs") if re.search(r'\btr\("', p.read_text(encoding="utf-8"))}
+        self.assertTrue(used)
+        self.assertEqual(used - read, set())
+
+
 class FilesTests(unittest.TestCase):
     def test_the_scripts_are_executable_and_the_rules_too(self):
         for name in ("packaging/version.sh", "packaging/install-tree.sh", "packaging/make-orig.sh", "packaging/obs/make-source.sh", "debian/rules"):
