@@ -73,17 +73,19 @@ pub(super) fn row(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, co
     let restore_ = restore.clone();
     app.refreshers.borrow_mut().push(Box::new(move |state: &State| {
         restore_.set_visible(state.tweaks.get(key).is_some());
-        match state.conflict(key) {
-            Some(c) => {
-                let file = c.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                warning.set_text(&tr("Set again in {file}, line {line}, which wins over this setting")
-                    .replace("{file}", &file)
-                    .replace("{line}", &c.line.to_string()));
-                warning.set_visible(true);
-            }
-            None => warning.set_visible(false),
-        }
+        show_conflict(&warning, state.conflict(key));
     }));
+}
+
+/// O aviso de que outra linha, lida depois, vence o ajuste.
+pub(super) fn show_conflict(warning: &gtk4::Label, conflict: Option<&Conflict>) {
+    if let Some(c) = conflict {
+        let file = c.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        warning.set_text(&tr("Set again in {file}, line {line}, which wins over this setting")
+            .replace("{file}", &file)
+            .replace("{line}", &c.line.to_string()));
+    }
+    warning.set_visible(conflict.is_some());
 }
 
 /// Uma lista de escolhas: (valor do Sway, rótulo). O valor vazio é "sem a linha do app".

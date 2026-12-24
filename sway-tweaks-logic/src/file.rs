@@ -7,13 +7,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{app_id_criterion, float_rule, key_of, valid_app_id, ClientClass, Floating, Key};
+use crate::model::{app_id_criterion, float_rule, key_of, valid_app_id, valid_name, ClientClass, Floating, Key};
+use crate::opacity;
 use crate::shortcuts::{self, Combo};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tweaks {
     values: BTreeMap<Key, String>,
     float_rules: BTreeSet<String>,
+    opaque_apps: BTreeSet<String>,
     exec: Option<String>,
     shortcuts: BTreeMap<Combo, String>,
     /// A barra dos ajustes `Key::Bar`.
@@ -89,6 +91,23 @@ impl Tweaks {
         self.float_rules.iter().map(String::as_str)
     }
 
+    /// O app_id ou a classe de um app que fica opaco.
+    pub fn add_opaque_app(&mut self, name: &str) -> Result<(), Invalid> {
+        if !valid_name(name) {
+            return Err(Invalid { key: Key::OpaqueRule, value: name.into() });
+        }
+        self.opaque_apps.insert(name.into());
+        Ok(())
+    }
+
+    pub fn remove_opaque_app(&mut self, name: &str) -> bool {
+        self.opaque_apps.remove(name)
+    }
+
+    pub fn opaque_apps(&self) -> impl Iterator<Item = &str> {
+        self.opaque_apps.iter().map(String::as_str)
+    }
+
     /// A linha que inicia a organização automática no Sway puro (o `exec_line` do plano de
     /// [`crate::autotiling::plan`]).
     pub fn exec(&self) -> Option<&str> {
@@ -126,7 +145,7 @@ impl Tweaks {
 
     pub fn render(&self) -> String {
         let mut text = String::from(HEADER);
-        for (key, value) in self.values.iter().filter(|(key, _)| !matches!(key, Key::Bar(_))) {
+        for (key, value) in self.values.iter().filter(|(key, _)| !matches!(key, Key::WindowOpacity | Key::Bar(_))) {
             text.push_str(&directive(*key));
             text.push(' ');
             text.push_str(value);
@@ -134,6 +153,10 @@ impl Tweaks {
         }
         for app_id in &self.float_rules {
             text.push_str(&format!("for_window [app_id=\"{}\"] floating enable\n", app_id_criterion(app_id)));
+        }
+        for line in opacity::lines(self) {
+            text.push_str(&line);
+            text.push('\n');
         }
         for (combo, command) in &self.shortcuts {
             text.push_str(&shortcuts::line(combo, command));
@@ -188,6 +211,7 @@ impl Tweaks {
                         let _ = tweaks.add_float_rule(&rule.app_id);
                     }
                 }
+                Some(Key::WindowOpacity | Key::OpaqueRule) => opacity::read_line(&mut tweaks, &words),
                 Some(Key::Bar(_)) => {}
                 Some(key) => {
                     let skip = directive(key).split(' ').count();
@@ -237,7 +261,7 @@ pub(crate) fn directive(key: Key) -> String {
         Key::ClientColor(ClientClass::FocusedInactive) => "client.focused_inactive",
         Key::ClientColor(ClientClass::Unfocused) => "client.unfocused",
         Key::ClientColor(ClientClass::Urgent) => "client.urgent",
-        Key::FloatRule => "for_window",
+        Key::FloatRule | Key::WindowOpacity | Key::OpaqueRule => "for_window",
         Key::Input(input) => input.directive(),
         Key::Bar(bar) => bar.name(),
     }
@@ -290,7 +314,8 @@ fn valid(key: Key, value: &str) -> bool {
         Key::WorkspaceLayout => one_of(&["default", "stacking", "tabbed"]),
         Key::WorkspaceAutoBackAndForth => one_of(&["yes", "no"]),
         Key::ClientColor(_) => (3..=5).contains(&words.len()) && words.iter().all(|w| colour(w)),
-        Key::FloatRule => false,
+        Key::WindowOpacity => matches!(words.as_slice(), [n] if n.parse().is_ok_and(|n: u8| opacity::RANGE.contains(&n))),
+        Key::FloatRule | Key::OpaqueRule => false,
         Key::Input(input) => crate::input::valid(input, &words),
         Key::Bar(bar) => crate::bar::valid(bar, &words),
     }

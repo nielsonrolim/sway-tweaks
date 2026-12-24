@@ -17,6 +17,7 @@ pub mod bar;
 pub mod file;
 pub mod input;
 pub mod model;
+pub mod opacity;
 pub mod reader;
 pub mod save;
 pub mod session;

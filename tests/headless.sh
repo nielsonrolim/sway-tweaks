@@ -19,10 +19,22 @@ check() { # check NOME comando...
     if "$@"; then pass "$name"; else fail "$name"; fi
 }
 vp() { /t/vp --size 1280x800 "$@"; sleep 1.5; }
+# clicks N X Y [MS]: N cliques no ritmo de uma pessoa (MS entre eles, 60 por padrão). Colados, sem a pausa, o
+# GTK perde os que vêm depois de o controle sair do limite (o 100% ou o mínimo)
+clicks() {
+    n=$1 x=$2 y=$3 gap=${4:-60}; set --
+    for i in $(seq "$n"); do set -- "$@" click sleep "$gap"; done
+    vp move "$x" "$y" "$@"
+}
 # O wtype perde a primeira tecla de cada chamada (o mapa de teclas ainda chegando): um End antes do texto
 type_text() { wtype -k End "$1"; sleep 0.5; }
 shot() { grim "$out/$1.png"; }
 
+# A janela pode demorar numa máquina ocupada; depois dela, a primeira leitura do config
+window() {
+    for i in $(seq 75); do swaymsg -t get_tree | grep -q '"app_id": "io.github.nielsonrolim.SwayTweaks"' && break; sleep 0.2; done
+    sleep 2
+}
 # Um Sway (com os argumentos dados) e o app nele; stop fecha os dois e limpa o runtime
 start() {
     # Uma pasta de runtime por sessão: nada da anterior (socket, lock) fica no caminho
@@ -40,9 +52,7 @@ start() {
     swaymsg -q "output * mode 1280x800"
     /t/sway-tweaks >>"$out/app.log" 2>&1 &
     app_pid=$!
-    # A janela pode demorar numa máquina ocupada; depois dela, a primeira leitura do config
-    for i in $(seq 75); do swaymsg -t get_tree | grep -q '"app_id": "io.github.nielsonrolim.SwayTweaks"' && break; sleep 0.2; done
-    sleep 2
+    window
 }
 stop() {
     kill "$app_pid" "$sway_pid" 2>/dev/null
@@ -379,6 +389,85 @@ shot 14-two-bars
 vp move 1227 83 click
 vp move 1227 168 click
 check "with two bars nothing is written" sh -c "! grep -q '^bar' '$ours'"
+stop
+
+# 15. Opacidade das janelas: o próprio app é a janela medida, num ponto vazio da página (700,720). O fundo
+# claro dele (246) sobre a tela preta dá 221 ou 222 com 90%. Reaberto, ele é uma janela nova: vale a regra.
+fresh_home
+mkdir -p "$HOME/.config/sway"
+cp /etc/sway/config "$HOME/.config/sway/config"
+echo 'include ~/.config/sway/config.d/*' >>"$HOME/.config/sway/config"
+start
+red() { grim -g "700,720 1x1" -t ppm - | tail -c 3 | od -An -tu1 | awk '{print $1}'; }
+seen() { r=$(red); [ "$r" -ge "$1" ] && [ "$r" -le "$2" ]; }
+reopen() { kill "$app_pid"; wait "$app_pid" 2>/dev/null; /t/sway-tweaks >>"$out/app.log" 2>&1 & app_pid=$!; window; }
+check "an app window starts opaque" seen 244 248
+clicks 10 1207 266 # o - do controle: 90
+check "the opacity is saved" grep -qx 'for_window \[all\] opacity 0.90' "$ours"
+check "the opacity applies to an open window" seen 220 223
+reopen
+check "the opacity applies to a new window without a reload" seen 220 223
+clicks 5 1241 266 # o +: 95
+clicks 5 1207 266 # o -: 90 de novo, a mesma regra que o Sway já tem
+reopen
+check "going back to an earlier value applies to a new window" seen 220 223
+vp move 1192 372 click # "Open windows"
+shot 15-open-windows
+vp move 1192 416 click # o único nome do menu, o do próprio app
+check "a window picked from the list is saved as opaque" grep -qx 'for_window \[app_id="^io\[.\]github\[.\]nielsonrolim\[.\]SwayTweaks\$"\] opacity 1.00' "$ours"
+check "it turns opaque at once" seen 244 248
+reopen
+check "it opens opaque" seen 244 248
+shot 15-opaque
+vp move 1238 375 click # o - do nome na lista
+check "out of the list it follows the others again" seen 220 223
+reopen
+check "and so does its next window" seen 220 223
+vp move 1118 266 click # restaurar
+check "restore takes the rule out" sh -c "! grep -q for_window '$ours'"
+check "restore makes the windows opaque" seen 244 248
+stop
+
+# 15b. A opacidade numa gravação lenta (como no 11): os cliques feitos durante ela também contam
+fresh_home
+mkdir -p "$HOME/.config/sway" "$HOME/bin"
+cp /etc/sway/config "$HOME/.config/sway/config"
+echo 'include ~/.config/sway/config.d/*' >>"$HOME/.config/sway/config"
+sway=$(command -v sway)
+printf '#!/bin/sh\ncase " $* " in *" -C "*) sleep 0.8 ;; esac\nexec %s "$@"\n' "$sway" >"$HOME/bin/sway"
+chmod +x "$HOME/bin/sway"
+PATH=$HOME/bin:$PATH
+start
+clicks 4 1207 266 1000
+sleep 2
+check "clicks during a slow save count" grep -qx 'for_window \[all\] opacity 0.96' "$ours"
+shot 15b-slow-save
+stop
+PATH=${PATH#*:}
+
+# 16. O config já tem uma opacidade para todas as janelas, abaixo do mínimo do app: 246 a 70% dá 172
+fresh_home
+mkdir -p "$HOME/.config/sway/config.d"
+cp /etc/sway/config "$HOME/.config/sway/config"
+printf '%s\n' 'for_window [app_id=".*"] opacity 0.7' 'include ~/.config/sway/config.d/*' >>"$HOME/.config/sway/config"
+echo 'for_window [app_id="mpv"] opacity 0.5' >"$HOME/.config/sway/config.d/99-local.conf"
+start
+check "the config's own opacity is in effect" seen 170 174
+shot 16-config-70
+vp move 1241 266 click # o +: do 70 do config para o mínimo do app
+check "the first step goes to the app's minimum" grep -qx 'for_window \[all\] opacity 0.80' "$ours"
+clicks 10 1241 266
+clicks 10 1241 266
+check "100% is saved over the config's rule" grep -qx 'for_window \[all\] opacity 1.00' "$ours"
+reopen
+check "100% wins over the config's rule in a new window" seen 244 248
+vp move 600 372 click
+type_text 'mpv'
+vp move 1089 372 click
+check "an app typed by hand is saved" grep -q 'app_id="^mpv\$"' "$ours"
+shot 16-conflict # o aviso: o 99-local.conf muda o mpv depois
+vp move 1118 266 click # restaurar: volta o 70% do config
+check "restore brings the config's own opacity back" seen 170 174
 stop
 
 echo "failures: $fails"

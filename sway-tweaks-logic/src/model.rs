@@ -20,6 +20,10 @@ pub enum Key {
     ClientColor(ClientClass),
     /// `for_window [app_id=…] floating enable`; o valor é o app_id.
     FloatRule,
+    /// `for_window [all] opacity …`; o valor é a porcentagem.
+    WindowOpacity,
+    /// Um app que fica opaco: a mesma regra só para ele, com 1; o valor é o app_id ou a classe.
+    OpaqueRule,
     /// Mouse, touchpad e cursor: em [`crate::input`].
     Input(crate::input::Input),
     /// A swaybar: em [`crate::bar`].
@@ -55,15 +59,7 @@ pub fn float_rule(words: &[String]) -> Option<FloatRule> {
     if !command.eq_ignore_ascii_case("for_window") || !floating.eq_ignore_ascii_case("floating") {
         return None;
     }
-    let value = criteria.strip_prefix("[app_id=")?.strip_suffix(']')?;
-    let value = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(value);
-    if value.is_empty() || value.contains(['"', '[', ']', ' ']) && !is_our_criterion(value) {
-        return None;
-    }
-    let app_id = match value.strip_prefix('^').and_then(|v| v.strip_suffix('$')) {
-        Some(inner) if is_our_criterion(value) => inner.replace("[.]", "."),
-        _ => value.to_string(),
-    };
+    let app_id = single_criterion(criteria, "app_id")?;
     let state = state.to_ascii_lowercase();
     let floating = match state.as_str() {
         "yes" | "true" | "on" | "enable" | "enabled" | "active" => Floating::On,
@@ -73,22 +69,111 @@ pub fn float_rule(words: &[String]) -> Option<FloatRule> {
     Some(FloatRule { app_id, floating })
 }
 
-fn is_our_criterion(value: &str) -> bool {
-    value
-        .strip_prefix('^')
-        .and_then(|v| v.strip_suffix('$'))
-        .is_some_and(|inner| valid_app_id(&inner.replace("[.]", ".")) && !inner.replace("[.]", "").contains('.'))
+/// As janelas de uma regra de opacidade.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Windows {
+    All,
+    /// `[class=".+"]`: todas as do XWayland, que são as que têm classe.
+    XWayland,
+    /// O app_id, ou a classe de uma janela do XWayland.
+    App(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpacityRule {
+    pub windows: Windows,
+    pub percent: u8,
+}
+
+/// Os comandos de um `for_window` que valem para o critério dele. Depois de um `;`, um comando pode trazer o seu
+/// (`border none; [app_id=x] floating enable, opacity 0.5`), que vale até o `;` seguinte: esses ficam de fora.
+pub(crate) fn own_commands(rest: &[String]) -> impl DoubleEndedIterator<Item = &[String]> {
+    rest.split(|w| w == ";")
+        .filter(|list| !list.first().is_some_and(|w| w.starts_with('[')))
+        .flat_map(|list| list.split(|w| w == ","))
+}
+
+/// Uma regra `for_window [app_id=…] opacity …` (ou `[class=…]`) com um só critério, de qualquer arquivo, sozinha ou com
+/// outros comandos (`border none, opacity 0.8`): a última opacidade vale. `plus` e `minus` dependem do valor de antes, e
+/// ficam de fora.
+pub fn opacity_rule(words: &[String]) -> Option<OpacityRule> {
+    let [command, criteria, rest @ ..] = words else { return None };
+    if !command.eq_ignore_ascii_case("for_window") {
+        return None;
+    }
+    let value = own_commands(rest)
+        .rfind(|words| words.first().is_some_and(|w| w.eq_ignore_ascii_case("opacity")))
+        .and_then(|words| match words {
+            [_, value] => Some(value),
+            [_, set, value] if set.eq_ignore_ascii_case("set") => Some(value),
+            _ => None,
+        })?;
+    let value: f64 = value.parse().ok().filter(|v| (0.0..=1.0).contains(v))?;
+    let any = |name: &str| matches!(name, ".*" | "^.*$" | "^.*" | ".*$");
+    // Estas pedem ao menos uma letra: por `class`, só as janelas do XWayland a têm
+    let some = |name: &str| matches!(name, ".+" | "." | "^.+$");
+    let windows = if criteria == "[all]" {
+        Windows::All
+    } else {
+        let app_id = single_criterion(criteria, "app_id");
+        let native = app_id.is_some();
+        let name = app_id.or_else(|| single_criterion(criteria, "class"))?;
+        match some(&name) {
+            _ if any(&name) => Windows::All,
+            true if native => Windows::All,
+            true => Windows::XWayland,
+            false => Windows::App(name),
+        }
+    };
+    Some(OpacityRule { windows, percent: (value * 100.0).round() as u8 })
+}
+
+/// O app de uma regra que vale para um app só: a de flutuar ou a de opacidade.
+pub fn rule_app(words: &[String]) -> Option<String> {
+    float_rule(words).map(|rule| rule.app_id).or_else(|| match opacity_rule(words)?.windows {
+        Windows::App(name) => Some(name),
+        Windows::All | Windows::XWayland => None,
+    })
+}
+
+/// O valor de um critério sozinho (`[app_id="…"]`). Um nome inteiro entre âncoras volta como o nome, na forma do
+/// app ([`app_id_criterion`]) ou escrito à mão (`^org\.x\.Y$`, `^VirtualBox Manager$`); outra regex, como está.
+fn single_criterion(criteria: &str, name: &str) -> Option<String> {
+    let value = criteria.strip_prefix('[')?.strip_prefix(name)?.strip_prefix('=')?.strip_suffix(']')?;
+    let quoted = value.strip_prefix('"').and_then(|v| v.strip_suffix('"'));
+    let value = quoted.unwrap_or(value);
+    let whole = value.strip_prefix('^').and_then(|v| v.strip_suffix('$'))
+        .map(plain_name)
+        // `^.$` é uma regex (qualquer nome de uma letra), não um nome
+        .filter(|n| valid_name(n) && n.contains(|c: char| c.is_ascii_alphanumeric()));
+    if whole.is_some() && (quoted.is_some() || !value.contains(' ')) {
+        return whole;
+    }
+    // Sem aspas, um espaço separa outro critério (`[app_id=foo title=bar]`)
+    let plain = !value.is_empty() && !value.contains(['"', '[', ']']) && (quoted.is_some() || !value.contains(' '));
+    plain.then(|| value.to_string())
+}
+
+/// O nome que uma regex sem âncoras casa, com o ponto e o espaço das formas usadas para eles.
+fn plain_name(inner: &str) -> String {
+    inner.replace("[[:space:]]", " ").replace("[.]", ".").replace(r"\\.", ".").replace(r"\.", ".")
 }
 
 /// O critério que o app grava: uma regex ancorada (o `app_id` do Sway é uma regex sem âncoras) com o ponto
-/// como `[.]`, para não precisar de barra invertida. Só para um app_id que passou no [`valid_app_id`].
+/// como `[.]`, para não precisar de barra invertida, e o espaço (só numa classe) como `[[:space:]]`, para o
+/// critério ser uma palavra só. Só para um nome que passou no [`valid_name`].
 pub fn app_id_criterion(app_id: &str) -> String {
-    format!("^{}$", app_id.replace('.', "[.]"))
+    format!("^{}$", app_id.replace('.', "[.]").replace(' ', "[[:space:]]"))
 }
 
 /// Letras, números, `.`, `-` e `_`: nada que vire outra diretiva, outro critério ou um metacaractere.
 pub fn valid_app_id(app_id: &str) -> bool {
     !app_id.is_empty() && app_id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+}
+
+/// Um app_id ou a classe de uma janela do XWayland, que pode ter espaços no meio (`VirtualBox Manager`).
+pub fn valid_name(name: &str) -> bool {
+    name.trim() == name && valid_app_id(&name.replace(' ', "_"))
 }
 
 /// A que ajuste pertence uma diretiva já separada em palavras (sem comentário, variáveis já trocadas).
@@ -116,11 +201,12 @@ pub fn key_of(words: &[String]) -> Option<Key> {
         "client.focused_inactive" => Key::ClientColor(ClientClass::FocusedInactive),
         "client.unfocused" => Key::ClientColor(ClientClass::Unfocused),
         "client.urgent" => Key::ClientColor(ClientClass::Urgent),
+        "for_window" if float_rule(words).is_some() => Key::FloatRule,
+        "for_window" => match opacity_rule(words)?.windows {
+            Windows::All => Key::WindowOpacity,
+            Windows::App(_) | Windows::XWayland => Key::OpaqueRule,
+        },
         "bar" => Key::Bar(crate::bar::key(words)?),
-        "for_window" => {
-            float_rule(words)?;
-            Key::FloatRule
-        }
         "input" | "seat" => {
             // Só a linha do próprio alvo: um `input *` muda mais de um ajuste ([`keys_of`])
             let input = crate::input::keys(words).into_iter().find(|k| {
@@ -227,6 +313,44 @@ mod tests {
         assert_eq!(rule("for_window [app_id=a] floating toggle"), r("a", Floating::Toggle));
         assert_eq!(rule("for_window [app_id=foo title=bar] floating enable"), None);
         assert_eq!(rule("for_window [app_id=a] floating"), None);
+    }
+
+    #[test]
+    fn the_windows_and_the_value_of_an_opacity_rule() {
+        let rule = |line: &str| opacity_rule(&line.split_whitespace().map(String::from).collect::<Vec<_>>());
+        let all = |percent| Some(OpacityRule { windows: Windows::All, percent });
+        let app = |name: &str, percent| Some(OpacityRule { windows: Windows::App(name.into()), percent });
+        assert_eq!(rule(r#"for_window [app_id=".*"] opacity 0.85"#), all(85));
+        assert_eq!(rule("for_window [all] opacity 0.9"), all(90));
+        assert_eq!(rule(r#"for_window [class=".*"] opacity set 0.29"#), all(29));
+        assert_eq!(rule(r#"for_window [app_id="^org[.]x[.]Y$"] opacity 1.00"#), app("org.x.Y", 100));
+        assert_eq!(rule("for_window [class=Gimp] opacity 1"), app("Gimp", 100));
+        assert_eq!(rule(r#"for_window [class="^.$"] opacity 0.8"#), app("^.$", 80));
+        for other in [
+            "for_window [app_id=a] opacity plus 0.1",
+            "for_window [app_id=a] opacity 1.5",
+            "for_window [app_id=a] opacity NaN",
+            "for_window [app_id=a title=b] opacity 0.9",
+            "for_window [title=a] opacity 0.9",
+            "for_window [app_id=a] opacity 0.9 , opacity plus 0.1",
+            "for_window [app_id=a] border none",
+            "for_window [app_id=a] floating enable",
+        ] {
+            assert_eq!(rule(other), None, "{other}");
+        }
+        // Junto com outros comandos, a última opacidade vale
+        assert_eq!(rule("for_window [all] border none , opacity 0.8"), all(80));
+        assert_eq!(rule("for_window [app_id=mpv] opacity 0.5 ; border none"), app("mpv", 50));
+        assert_eq!(rule("for_window [app_id=mpv] opacity 0.5 , opacity 1"), app("mpv", 100));
+        // Uma letra ou mais: só o app_id vale para as janelas do Wayland
+        let xwayland = Some(OpacityRule { windows: Windows::XWayland, percent: 90 });
+        assert_eq!((rule("for_window [app_id=.+] opacity 0.9"), rule("for_window [class=.+] opacity 0.9")), (all(90), xwayland));
+        // Um comando com o critério dele, depois do ponto e vírgula, não é da regra
+        assert_eq!(rule("for_window [all] border none ; [app_id=x] floating enable , opacity 0.5"), None);
+        assert_eq!(rule("for_window [all] opacity 0.9 ; [app_id=x] opacity 0.5 ; border none"), all(90));
+        assert_eq!(rule("for_window [all] [app_id=x] border none ; opacity 0.8"), all(80));
+        assert_eq!(key(r#"for_window [app_id=".*"] opacity 0.85"#), Some(Key::WindowOpacity));
+        assert_eq!(key("for_window [app_id=mpv] opacity 1"), Some(Key::OpaqueRule));
     }
 
     #[test]

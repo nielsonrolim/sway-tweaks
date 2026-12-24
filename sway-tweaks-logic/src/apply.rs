@@ -24,8 +24,9 @@ fn reload() -> Apply {
 pub fn change(key: Key, value: &str) -> Apply {
     let line = format!("{} {value}", directive(key));
     match key {
-        // A barra pede o id dela: [`crate::bar::change`]
-        Key::WorkspaceLayout | Key::FloatRule | Key::Bar(_) => reload(),
+        // A opacidade depende das outras regras do config: quem a aplica é o [`crate::opacity::apply`]. A barra pede o id
+        // dela: [`crate::bar::change`]
+        Key::WorkspaceLayout | Key::FloatRule | Key::WindowOpacity | Key::OpaqueRule | Key::Bar(_) => reload(),
         Key::DefaultBorder => now(vec![line, format!("[tiling] border {value}")]),
         Key::DefaultFloatingBorder => now(vec![line, format!("[floating] border {value}")]),
         Key::GapsInner => now(vec![line, format!("gaps inner all set {value}")]),
@@ -55,9 +56,10 @@ pub fn remove_float_rule() -> Apply {
     reload()
 }
 
-/// Um comando com critério sem janela nenhuma aberta falha com isto, e não é erro.
+/// Um comando com critério sem janela nenhuma aberta falha com o primeiro, e não é erro. O segundo é de um Sway
+/// compilado sem o XWayland, que não tem janelas com `class`.
 pub fn harmless(error: &str) -> bool {
-    error == "No matching node."
+    matches!(error, "No matching node." | "Token 'class' is not recognized")
 }
 
 #[cfg(test)]
@@ -118,6 +120,8 @@ mod tests {
     #[test]
     fn no_matching_window_is_not_a_failure() {
         assert!(harmless("No matching node."));
+        assert!(harmless("Token 'class' is not recognized"));
+        assert!(!harmless("Token 'bogus' is not recognized"));
         assert!(!harmless("Unknown/invalid command 'workspace_layout'"));
     }
 }

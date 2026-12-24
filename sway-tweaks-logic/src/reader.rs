@@ -355,9 +355,23 @@ fn matches(pattern: &[char], name: &[char]) -> bool {
     }
 }
 
+pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
+    a == b || canonical(a) == canonical(b)
+}
+
+/// A posição do arquivo do app: o include que o achou, ou a primeira diretiva dele. Sem ela, ele não é lido.
+pub(crate) fn our_position(directives: &[Directive], ours: &Path) -> Option<usize> {
+    directives.iter().position(|d| {
+        same_file(&d.file, ours) || (d.words.len() == 2 && d.words[0] == "include" && same_file(Path::new(&d.words[1]), ours))
+    })
+}
+
 /// Os ajustes que uma diretiva lida depois de `ours` redefine (usa `model::key_of`).
 pub fn conflicts(directives: &[Directive], ours: &Path) -> Vec<Conflict> {
-    conflicts_with(directives, ours, crate::model::keys_of, |words| crate::model::float_rule(words).map(|rule| rule.app_id))
+    use crate::model::{keys_of, opacity_rule, rule_app, Windows};
+    // Todas as do XWayland: não é o valor de todas as janelas, mas vence o nosso nelas
+    let xwayland = |words: &[String]| opacity_rule(words).is_some_and(|rule| rule.windows == Windows::XWayland);
+    conflicts_with(directives, ours, |words| if xwayland(words) { vec![Key::WindowOpacity] } else { keys_of(words) }, rule_app)
 }
 
 /// O [`conflicts`] com a função que diz a que ajuste uma diretiva pertence.
@@ -367,26 +381,28 @@ pub fn conflicts_with<K: IntoIterator<Item = Key>>(
     keys_of: impl Fn(&[String]) -> K,
     app_id_of: impl Fn(&[String]) -> Option<String>,
 ) -> Vec<Conflict> {
-    let same = |a: &Path| a == ours || canonical(a) == canonical(ours);
-    // A posição do arquivo: o include que o achou (ou a primeira diretiva dele); sem ela, o arquivo não é lido
-    let Some(position) = directives
+    let same = |a: &Path| same_file(a, ours);
+    let Some(position) = our_position(directives, ours) else { return Vec::new() };
+    // Uma regra de um app (flutuar, opaco) só entra em conflito com outra do mesmo app: as de outros apps se
+    // somam à nossa
+    let per_app = |key: Key| matches!(key, Key::FloatRule | Key::OpaqueRule);
+    let our_apps: HashSet<(Key, String)> = directives
         .iter()
-        .position(|d| same(&d.file) || (d.words.len() == 2 && d.words[0] == "include" && same(Path::new(&d.words[1]))))
-    else {
-        return Vec::new();
-    };
-    // Uma regra de flutuar só entra em conflito com outra do mesmo app_id: as de outros apps se somam à nossa
-    let our_apps: HashSet<String> = directives
-        .iter()
-        .filter(|d| same(&d.file) && keys_of(&d.words).into_iter().any(|k| k == Key::FloatRule))
-        .filter_map(|d| app_id_of(&d.words))
+        .filter(|d| same(&d.file))
+        .flat_map(|d| keys_of(&d.words).into_iter().map(move |key| (d, key)))
+        .filter_map(|(d, key)| Some((Some(key).filter(|k| per_app(*k))?, app_id_of(&d.words)?)))
         .collect();
     directives[position..]
         .iter()
         .filter(|d| !same(&d.file))
         .flat_map(|d| keys_of(&d.words).into_iter().map(move |key| (d, key)))
-        .filter(|(d, key)| *key != Key::FloatRule || app_id_of(&d.words).is_some_and(|app| our_apps.contains(&app)))
-        .map(|(d, key)| Conflict { key, file: d.file.clone(), line: d.line })
+        .flat_map(|(d, key)| {
+            let counts = !per_app(key) || app_id_of(&d.words).is_some_and(|app| our_apps.contains(&(key, app)));
+            // A opacidade de todas as janelas, lida depois, também vence a dos nossos apps opacos
+            let opaque = key == Key::WindowOpacity && our_apps.iter().any(|(k, _)| *k == Key::OpaqueRule);
+            let conflict = |key| Conflict { key, file: d.file.clone(), line: d.line };
+            counts.then(|| conflict(key)).into_iter().chain(opaque.then(|| conflict(Key::OpaqueRule))).collect::<Vec<_>>()
+        })
         .collect()
 }
 
@@ -666,6 +682,37 @@ mod tests {
         let tmp = Tmp::new();
         let main = tmp.write("config", "input *\n# nota\n\n{\n xkb_layout br\n}\n");
         assert_eq!(all(&main, &tmp.env())[0].2, ["input", "*", "xkb_layout", "br"]);
+    }
+
+    #[test]
+    fn a_later_opacity_conflicts_for_every_window_or_for_our_app() {
+        let tmp = Tmp::new();
+        let ours = tmp.write("conf.d/40-ours.conf", "for_window [app_id=\".*\"] opacity 0.90\nfor_window [app_id=\"^mpv$\"] opacity 1.00\n");
+        let main = tmp.write(
+            "config",
+            "include conf.d/*\nfor_window [app_id=\"kitty\"] opacity 0.8\nfor_window [app_id=\"mpv\"] opacity 0.5\nfor_window [app_id=\".*\"] opacity 0.7\nfor_window [class=\".+\"] opacity 0.7\n",
+        );
+        let found: Vec<_> = conflicts(&read_with(&main, &tmp.env()).unwrap(), &ours).into_iter().map(|c| (c.key, c.line)).collect();
+        assert_eq!(found, [(Key::OpaqueRule, 3), (Key::WindowOpacity, 4), (Key::OpaqueRule, 4), (Key::WindowOpacity, 5), (Key::OpaqueRule, 5)]);
+    }
+
+    #[test]
+    fn a_later_rule_for_our_app_conflicts_however_it_is_written() {
+        for (name, by_hand) in [
+            ("VirtualBox Manager", r#"class="VirtualBox Manager""#),
+            ("VirtualBox Manager", r#"class="^VirtualBox Manager$""#),
+            ("org.x.Y", r#"app_id="^org\.x\.Y$""#),
+            ("org.x.Y", r#"app_id="^org\\.x\\.Y$""#),
+            ("org.x.Y", "app_id=org.x.Y"),
+        ] {
+            let tmp = Tmp::new();
+            let mut tweaks = crate::file::Tweaks::default();
+            tweaks.add_opaque_app(name).unwrap();
+            let ours = tmp.write("conf.d/40-ours.conf", &tweaks.render());
+            let main = tmp.write("config", &format!("include conf.d/*\nfor_window [{by_hand}] opacity 0.8\n"));
+            let found: Vec<_> = conflicts(&read_with(&main, &tmp.env()).unwrap(), &ours).into_iter().map(|c| (c.key, c.line)).collect();
+            assert_eq!(found, [(Key::OpaqueRule, 2)], "{by_hand}");
+        }
     }
 
     #[test]

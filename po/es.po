@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-24 00:52-0300\n"
+"POT-Creation-Date: 2026-12-24 01:20-0300\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
@@ -391,6 +391,28 @@ msgstr "Cancelar"
 
 msgid "Replace"
 msgstr "Reemplazar"
+
+msgid ""
+"The whole window becomes translucent, text and images included. Full-screen "
+"windows stay opaque."
+msgstr ""
+"Toda la ventana se vuelve translúcida, incluidos el texto y las imágenes. A "
+"pantalla completa, sigue opaca."
+
+msgid "Opacity of app windows (%)"
+msgstr "Opacidad de las ventanas de las aplicaciones (%)"
+
+msgid "Always opaque (by app ID or window class)"
+msgstr "Siempre opacas (por el ID de la aplicación o la clase de la ventana)"
+
+msgid "A name here has only letters, digits, spaces, '.', '-' and '_'."
+msgstr "Un nombre aquí solo tiene letras, números, espacios, '.', '-' y '_'."
+
+msgid "Open windows"
+msgstr "Ventanas abiertas"
+
+msgid "No other window to add"
+msgstr "No hay otra ventana para añadir"
 
 msgid "Remove these settings"
 msgstr "Quitar estos ajustes"

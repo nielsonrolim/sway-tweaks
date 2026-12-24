@@ -28,14 +28,28 @@ pub fn save(path: &Path, tweaks: &Tweaks, validate: impl Fn(&Path) -> Result<(),
         _ => path.to_path_buf(),
     };
     let new = temporary(&path);
-    let result = write_synced(&new, tweaks.render().as_bytes())
-        .map_err(SaveError::Io)
-        .and_then(|()| validate(&new).map_err(SaveError::Invalid))
+    let text = tweaks.render();
+    let check = |text: &str| {
+        write_synced(&new, text.as_bytes()).map_err(SaveError::Io)?;
+        validate(&new).map_err(SaveError::Invalid)
+    };
+    let result = check(&text)
+        .or_else(|error| match (&error, without_class(&text)) {
+            (SaveError::Invalid(_), Some(rest)) => check(&rest).map_err(|_| error),
+            _ => Err(error),
+        })
         .and_then(|()| std::fs::rename(&new, &path).map_err(SaveError::Io));
     if result.is_err() {
         let _ = std::fs::remove_file(&new);
     }
     result
+}
+
+/// O texto sem as regras por `class`, se ele tem alguma: um Sway compilado sem o XWayland não conhece esse
+/// critério e recusa o arquivo.
+fn without_class(text: &str) -> Option<String> {
+    let class = |line: &&str| line.starts_with("for_window [class=");
+    text.lines().any(|l| class(&l)).then(|| text.lines().filter(|l| !class(l)).map(|l| format!("{l}\n")).collect())
 }
 
 fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -159,6 +173,26 @@ mod tests {
         assert!(matches!(err, SaveError::Invalid(ref text) if text == "Error on line 3"), "{err:?}");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "old\n");
         assert!(!temporary(&path).exists());
+    }
+
+    #[test]
+    fn a_sway_without_xwayland_gets_the_file_without_the_class_rules() {
+        let scratch = Scratch::new("no-class");
+        let path = scratch.file();
+        let mut t = tweaks();
+        t.add_opaque_app("mpv").unwrap();
+        let no_class = |p: &Path| match std::fs::read_to_string(p).unwrap().contains("[class=") {
+            true => Err("Token 'class' is not recognized".to_string()),
+            false => Ok(()),
+        };
+        save(&path, &t, no_class).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("[class="), "{text}");
+        assert_eq!(Tweaks::parse(&text), t);
+        // Outro erro continua recusando, com o texto do primeiro
+        let err = save(&path, &t, |_| Err("Error on line 3".into())).unwrap_err();
+        assert!(matches!(err, SaveError::Invalid(ref text) if text == "Error on line 3"), "{err:?}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
     }
 
     #[test]

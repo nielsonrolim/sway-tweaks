@@ -15,7 +15,8 @@ use gtk4::{gdk, gio, glib};
 use sway_tweaks_logic::autotiling::{self, Choice};
 use sway_tweaks_logic::file::Tweaks;
 use sway_tweaks_logic::input::Input;
-use sway_tweaks_logic::model::{valid_app_id, ClientClass, Key};
+use sway_tweaks_logic::model::{valid_app_id, valid_name, ClientClass, Key};
+use sway_tweaks_logic::opacity::RANGE;
 use sway_tweaks_logic::reader::{self, Conflict, Directive};
 use sway_tweaks_logic::{apply, bar, save, session};
 
@@ -28,6 +29,7 @@ mod gaps;
 mod include;
 mod input;
 mod keys;
+mod opacity;
 mod swaybar;
 mod widgets;
 mod workspaces;
@@ -60,7 +62,8 @@ fn sway_default(key: Key) -> &'static str {
         Key::ClientColor(ClientClass::FocusedInactive) => "#333333 #5f676a #ffffff #484e50 #5f676a",
         Key::ClientColor(ClientClass::Unfocused) => "#333333 #222222 #888888 #292d2e #222222",
         Key::ClientColor(ClientClass::Urgent) => "#2f343a #900000 #ffffff #900000 #900000",
-        Key::FloatRule => "",
+        Key::WindowOpacity => "100",
+        Key::FloatRule | Key::OpaqueRule => "",
         Key::Input(Input::MouseScrollFactor | Input::TouchpadScrollFactor) => "1",
         Key::Input(Input::HideCursor) => "0",
         Key::Input(Input::HideCursorTyping) => "disable",
@@ -408,6 +411,7 @@ impl Tweaker {
                     }
                 }
             };
+            let plan = if key == Key::WindowOpacity { opacity::plan(&state, &tweaks) } else { plan };
             (tweaks, plan, state.paths.ours.clone())
         };
         let commands = plan.commands.clone();

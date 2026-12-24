@@ -106,6 +106,7 @@ pub(super) fn page_borders(app: &Rc<Tweaker>) -> gtk4::Box {
         ("on", tr("Always")),
         ("no_gaps", tr("When there are no gaps")),
     ]);
+    opacity::opacity(app, &page);
     let themed = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
     themed.append(&label(&tr("Border colours follow the Swaydesk theme.")));
     let open_theme = gtk4::Button::with_label(&tr("Open Theme"));

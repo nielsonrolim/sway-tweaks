@@ -69,6 +69,9 @@ fn value_of(words: &[String], key: Key) -> Option<String> {
     if crate::model::key_of(words)? != key {
         return None;
     }
+    if key == Key::WindowOpacity {
+        return crate::model::opacity_rule(words).map(|rule| rule.percent.to_string());
+    }
     let skip = match key {
         Key::GapsInner => 2,
         Key::GapsOuter if words[1].eq_ignore_ascii_case("outer") => 2,

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-24 00:52-0300\n"
+"POT-Creation-Date: 2026-12-24 01:20-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -380,6 +380,26 @@ msgid "Cancel"
 msgstr ""
 
 msgid "Replace"
+msgstr ""
+
+msgid ""
+"The whole window becomes translucent, text and images included. Full-screen "
+"windows stay opaque."
+msgstr ""
+
+msgid "Opacity of app windows (%)"
+msgstr ""
+
+msgid "Always opaque (by app ID or window class)"
+msgstr ""
+
+msgid "A name here has only letters, digits, spaces, '.', '-' and '_'."
+msgstr ""
+
+msgid "Open windows"
+msgstr ""
+
+msgid "No other window to add"
 msgstr ""
 
 msgid "Remove these settings"
