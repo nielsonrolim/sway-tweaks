@@ -116,6 +116,14 @@ sleep 1
 check "removing after the answer takes the rule out" sh -c "! grep -q for_window '$ours'"
 check "Sway still has the other settings after the reload" sh -c 'swaymsg -t get_tree | grep -q "\"current_border_width\": 4"'
 
+# 6b. Mouse e touchpad: + na rolagem do mouse, e o valor chega ao Sway
+vp move 94 222 click
+shot 6b-input
+vp move 1241 118 click
+check "the scrolling speed is saved" grep -qx 'input type:pointer scroll_factor 1.1' "$ours"
+check "Sway accepts the file with the input line" sway -C -c "$HOME/.config/sway/config"
+shot 6b-input-after
+
 echo "--- 40-sway-tweaks.conf"; cat "$ours"
 stop
 
@@ -240,6 +248,138 @@ shot 10-auto
 pkill -u "$(id -u)" -f '^autotiling'
 stop
 PATH=${PATH#*:}
+
+# 11. Atalhos: a combinação apertada no app vira um bindsym, e apertá-la depois roda o comando
+fresh_home
+mkdir -p "$HOME/.config/sway/config.d"
+cp /etc/sway/config "$HOME/.config/sway/config"
+echo 'include ~/.config/sway/config.d/*' >>"$HOME/.config/sway/config"
+# O --no-warn: sem ele, trocar um atalho do config principal abre a faixa de aviso do Sway
+echo 'bindsym --no-warn Mod4+w exec true' >"$HOME/.config/sway/config.d/99-local.conf"
+press() { wtype -s 300 "$@"; sleep 1; }
+start
+vp move 94 260 click
+vp move 770 114 click
+press -M logo -M shift -k t -m shift -m logo
+vp move 770 206 click
+type_text 'touch /tmp/k1 $HOME/k2'
+vp move 1230 252 click
+shot 11-shortcut
+check "the shortcut is saved with the shell's \$ kept" grep -qxF 'bindsym --no-warn Mod4+Shift+t exec touch /tmp/k1 $$HOME/k2' "$ours"
+press -M logo -M shift -k t -m shift -m logo
+check "pressing it runs the command" test -e /tmp/k1 -a -e "$HOME/k2"
+
+# Uma combinação que o 99-local.conf define: não grava, porque a de lá venceria
+vp move 770 166 click
+press -M logo -k w -m logo
+vp move 770 258 click
+type_text 'touch /tmp/k4'
+vp move 1230 304 click
+shot 11-later-file-wins
+check "keys set in a later file are refused" sh -c "! grep -q 'Mod4+w' '$ours'"
+
+# Tirar vale na hora
+rm -f /tmp/k1
+vp move 1239 85 click
+press -M logo -M shift -k t -m shift -m logo
+check "a removed shortcut stops at once" sh -c "! grep -q bindsym '$ours' && [ ! -e /tmp/k1 ]"
+
+# Uma do config principal (Mod4+d, o menu): o app a captura sem abrir o menu, e pergunta antes de trocar
+vp move 770 114 click
+press -M logo -k d -m logo
+vp move 770 206 click
+# O campo ainda tem o comando recusado: apaga antes, porque o End do type_text desfaz uma seleção
+wtype -k End -M ctrl -k a -m ctrl -k BackSpace; sleep 0.5
+type_text "sh -c 'touch /tmp/k3; true'"
+vp move 1230 252 click
+shot 11-replace
+check "keys already in use ask first" sh -c "! grep -q bindsym '$ours'"
+press -k Return
+check "Enter alone replaces nothing" sh -c "! grep -q bindsym '$ours'"
+vp move 1230 252 click
+vp move 725 445 click
+check "the answer saves it" grep -qxF "bindsym --no-warn Mod4+d exec sh -c 'touch /tmp/k3; true'" "$ours"
+shot 11-replaced
+swaymsg -q reload
+sleep 2
+press -M logo -k d -m logo
+check "a quoted command runs whole after the reload" test -e /tmp/k3
+stop
+
+# 12. A barra do Sway: o bloco `bar bar-0` do app muda a barra do config, sem abrir outra
+bar_has() { swaymsg -r -t get_bar_config bar-0 | grep -q "$1"; }
+# O botão da área 1, no canto da barra em cima: o que está desenhado, não o que o Sway diz
+corner() { grim -g '0,0 21x23' - | md5sum; }
+fresh_home
+mkdir -p "$HOME/.config/sway/config.d"
+cp /etc/sway/config "$HOME/.config/sway/config"
+echo 'include ~/.config/sway/config.d/*' >>"$HOME/.config/sway/config"
+start
+vp move 94 298 click
+shot 12-bar
+before=$(corner)
+vp move 1235 216 click
+sleep 1
+check "the workspace buttons go away" bar_has '"workspace_buttons": false'
+check "the bar is drawn without them at once" [ "$(corner)" != "$before" ]
+vp move 1150 297 click
+shot 12-tray-open
+vp move 1150 417 click
+sleep 1
+shot 12-tray
+check "the tray goes to one screen" grep -qx '    tray_output HEADLESS-1' "$ours"
+vp move 1227 83 click
+vp move 1227 168 click
+sleep 1
+shot 12-bottom
+check "the bar's settings are saved in one block" sh -c "tr -d '\n' <'$ours' | grep -qF 'bar bar-0 {    position bottom    workspace_buttons no    tray_output *    tray_output HEADLESS-1}'"
+# A posição só vale ao recarregar: o botão da faixa
+vp move 1215 70 click
+sleep 3
+shot 12-reloaded
+check "the reload moves the bar" [ "$(grim -g '600,790 1x1' -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' ')" = 323232 ]
+check "there is still one bar" [ "$(swaymsg -r -t get_bar_config | tr -d ' \n')" = '["bar-0"]' ]
+check "the user's own status command stays" bar_has 'while date'
+# Com a barra embaixo, a janela sobe 24. O restaurar fica antes do ajuste
+vp move 1180 198 click
+sleep 1
+shot 12-restored
+check "restoring the buttons takes the line out" sh -c "! grep -q workspace_buttons '$ours'"
+check "restoring the buttons brings them back at once" bar_has '"workspace_buttons": true'
+stop
+
+# 13. A barra saiu do config: o bloco do app abriria outra, e a página oferece tirá-lo
+sed -i '/^bar {/,/^}/d' "$HOME/.config/sway/config"
+start
+vp move 94 274 click
+shot 13-orphan
+vp move 276 90 click
+sleep 1
+shot 13-removed
+check "the settings of a bar that is gone can be removed" sh -c "! grep -q '^bar' '$ours'"
+stop
+
+# 13b. A barra passou para depois do nosso arquivo, com ajustes já gravados: a página diz isso, e ainda os tira
+printf 'include ~/.config/sway/config.d/*\nbar {\n position top\n}\n' >"$HOME/.config/sway/config"
+printf 'bar bar-0 {\n    mode hide\n}\n' >>"$ours"
+start
+vp move 94 298 click
+shot 13b-after
+vp move 276 114 click
+sleep 1
+shot 13b-removed
+check "the settings can be removed when the bar comes after them" sh -c "! grep -q '^bar' '$ours'"
+stop
+
+# 14. Duas barras: só o aviso, e nenhum controle grava
+printf 'bar {\n position top\n}\nbar {\n position bottom\n}\ninclude ~/.config/sway/config.d/*\n' >"$HOME/.config/sway/config"
+start
+vp move 94 298 click
+shot 14-two-bars
+vp move 1227 83 click
+vp move 1227 168 click
+check "with two bars nothing is written" sh -c "! grep -q '^bar' '$ours'"
+stop
 
 echo "failures: $fails"
 [ "$fails" -eq 0 ]

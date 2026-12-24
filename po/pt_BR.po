@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-23 12:06-0300\n"
+"POT-Creation-Date: 2026-12-24 00:52-0300\n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -40,6 +40,15 @@ msgstr "Foco e mouse"
 msgid "Workspaces and layout"
 msgstr "Áreas de trabalho e layout"
 
+msgid "Mouse and touchpad"
+msgstr "Mouse e touchpad"
+
+msgid "Shortcuts"
+msgstr "Atalhos"
+
+msgid "Bar"
+msgstr "Barra"
+
 msgid "No border"
 msgstr "Sem borda"
 
@@ -48,21 +57,6 @@ msgstr "Linha"
 
 msgid "Title bar"
 msgstr "Barra de título"
-
-msgid "Border"
-msgstr "Borda"
-
-msgid "Background"
-msgstr "Fundo"
-
-msgid "Text"
-msgstr "Texto"
-
-msgid "Indicator"
-msgstr "Indicador"
-
-msgid "Window border"
-msgstr "Borda da janela"
 
 msgid "Border of tiled windows"
 msgstr "Borda das janelas lado a lado"
@@ -108,6 +102,21 @@ msgstr "Abrir o Tema"
 
 msgid "Border colours: border, background, text, indicator and window border"
 msgstr "Cores das bordas: borda, fundo, texto, indicador e borda da janela"
+
+msgid "Border"
+msgstr "Borda"
+
+msgid "Background"
+msgstr "Fundo"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Indicator"
+msgstr "Indicador"
+
+msgid "Window border"
+msgstr "Borda da janela"
 
 msgid "Focused window"
 msgstr "Janela com o foco"
@@ -221,12 +230,266 @@ msgstr ""
 "O Sway ainda não lê estes ajustes. O Sway Tweaks pode acrescentar esta linha "
 "no fim de {config}:"
 
-msgid "Restore: remove this setting from Sway Tweaks"
-msgstr "Restaurar: tirar este ajuste do Sway Tweaks"
+msgid "Device default"
+msgstr "Padrão do dispositivo"
+
+msgid "On"
+msgstr "Ligado"
+
+msgid "Off"
+msgstr "Desligado"
+
+msgid "Mouse"
+msgstr "Mouse"
+
+msgid "Acceleration"
+msgstr "Aceleração"
+
+msgid "Faster when the hand is faster"
+msgstr "Mais rápido quando a mão é mais rápida"
+
+msgid "Always the same"
+msgstr "Sempre a mesma"
+
+msgid "Left and right together are the middle button"
+msgstr "Esquerdo e direito juntos são o botão do meio"
+
+msgid "Touchpad"
+msgstr "Touchpad"
+
+msgid "Scroll with"
+msgstr "Rolar com"
+
+msgid "Two fingers"
+msgstr "Dois dedos"
+
+msgid "The edge"
+msgstr "A borda"
+
+msgid "Right and middle click when pressing"
+msgstr "Clique direito e do meio ao apertar"
+
+msgid "By the area pressed"
+msgstr "Pela área apertada"
+
+msgid "By the number of fingers"
+msgstr "Pelo número de dedos"
+
+msgid "Tap with two and three fingers"
+msgstr "Toque com dois e três dedos"
+
+msgid "Right click and middle click"
+msgstr "Clique direito e clique do meio"
+
+msgid "Middle click and right click"
+msgstr "Clique do meio e clique direito"
+
+msgid "Tap and drag"
+msgstr "Tocar e arrastar"
+
+msgid "Keep dragging when the finger lifts"
+msgstr "Continuar arrastando ao levantar o dedo"
+
+msgid "With a mouse connected"
+msgstr "Com um mouse conectado"
+
+msgid "The touchpad stays on"
+msgstr "O touchpad continua ligado"
+
+msgid "The touchpad turns off"
+msgstr "O touchpad desliga"
+
+msgid "Pointer"
+msgstr "Cursor"
+
+msgid "Hide the pointer while typing"
+msgstr "Esconder o cursor ao digitar"
+
+msgid "Scrolling speed"
+msgstr "Velocidade da rolagem"
+
+msgid "Hide the still pointer after (seconds, 0 is never)"
+msgstr "Esconder o cursor parado depois de (segundos, 0 é nunca)"
 
 msgid "Set again in {file}, line {line}, which wins over this setting"
 msgstr ""
 "Definido de novo em {file}, linha {line}, que vale mais que este ajuste"
+
+msgid "Remove"
+msgstr "Tirar"
+
+msgid "New shortcut"
+msgstr "Novo atalho"
+
+msgid "Choose the keys"
+msgstr "Escolher as teclas"
+
+msgid "Keys"
+msgstr "Teclas"
+
+msgid "A command"
+msgstr "Um comando"
+
+msgid "Opens"
+msgstr "Abre"
+
+msgid "Command"
+msgstr "Comando"
+
+msgid "Add"
+msgstr "Adicionar"
+
+msgid "Choose the keys first."
+msgstr "Escolha as teclas primeiro."
+
+msgid ""
+"Sway would put its own {name} in this command. Use another name, or a script."
+msgstr ""
+"O Sway poria o {name} dele neste comando. Use outro nome, ou um script."
+
+msgid "Type a command, or choose an app."
+msgstr "Digite um comando ou escolha um app."
+
+msgid ""
+"Sway ends a command at ';' and ','. Put that part in quotes: sh -c 'first; "
+"second'."
+msgstr ""
+"O Sway termina o comando em ';' e ','. Ponha essa parte entre aspas: sh -c "
+"'primeiro; segundo'."
+
+msgid "A quote is not closed."
+msgstr "Falta fechar uma aspa."
+
+msgid ""
+"Sway cannot run this from a shortcut. Put it in a script and use its name."
+msgstr ""
+"O Sway não consegue rodar isto por um atalho. Ponha num script e use o nome "
+"dele."
+
+msgid "Press the keys (Esc cancels)"
+msgstr "Aperte as teclas (Esc cancela)"
+
+msgid "Use Super, Ctrl or Alt with another key."
+msgstr "Use Super, Ctrl ou Alt com outra tecla."
+
+msgid ""
+"These keys are set in {file}, line {line}, and Sway Tweaks cannot replace "
+"that. Change them there."
+msgstr ""
+"Estas teclas estão definidas em {file}, linha {line}, e o Sway Tweaks não "
+"consegue trocar isso. Mude lá."
+
+msgid "Replace what {keys} does?"
+msgstr "Trocar o que {keys} faz?"
+
+msgid "Now: {command}"
+msgstr "Hoje: {command}"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Replace"
+msgstr "Trocar"
+
+msgid "Remove these settings"
+msgstr "Tirar estes ajustes"
+
+msgid "Position"
+msgstr "Posição"
+
+msgid "Top"
+msgstr "Em cima"
+
+msgid "Bottom"
+msgstr "Embaixo"
+
+msgid "Show the bar"
+msgstr "Mostrar a barra"
+
+msgid "While the modifier key is held"
+msgstr "Enquanto a tecla modificadora está apertada"
+
+msgid "Workspace buttons"
+msgstr "Botões das áreas de trabalho"
+
+msgid "Hide the number in workspace names such as “1: web”"
+msgstr "Esconder o número em nomes de área como “1: web”"
+
+msgid "Colours"
+msgstr "Cores"
+
+msgid "Separator"
+msgstr "Separador"
+
+msgid "Workspace buttons: border, background and text"
+msgstr "Botões das áreas de trabalho: borda, fundo e texto"
+
+msgid "Focused workspace"
+msgstr "Área em foco"
+
+msgid "Workspace on another screen"
+msgstr "Área visível em outra tela"
+
+msgid "Other workspaces"
+msgstr "Outras áreas"
+
+msgid "Urgent workspace"
+msgstr "Área urgente"
+
+msgid "Swaydesk has its own bar: change it in Settings, under Desktop."
+msgstr ""
+"O Swaydesk tem a própria barra: mude-a em Configurações, na página Desktop."
+
+msgid "Your Sway config has no bar of Sway's own."
+msgstr "O seu config do Sway não tem uma barra do próprio Sway."
+
+msgid ""
+"Your Sway config has more than one bar, or one with an unusual name: change "
+"them there."
+msgstr ""
+"O seu config do Sway tem mais de uma barra, ou uma com um nome fora do "
+"comum: mude-as lá."
+
+msgid "{program} draws the bar of your Sway config: change it there."
+msgstr "O {program} desenha a barra do seu config do Sway: mude-a nele."
+
+msgid ""
+"Your Sway config has its bar after the line that includes Sway Tweaks. Move "
+"that line to the end to change the bar here."
+msgstr ""
+"No seu config do Sway, a barra vem depois da linha que inclui o Sway Tweaks. "
+"Passe essa linha para o fim para mudar a barra aqui."
+
+msgid ""
+"Your Sway config no longer has the bar these settings are for, so they open "
+"another one."
+msgstr ""
+"O seu config do Sway não tem mais a barra destes ajustes, e por isso eles "
+"abrem outra."
+
+msgid "Font"
+msgstr "Fonte"
+
+msgid "System tray"
+msgstr "Bandeja do sistema"
+
+msgid "On every screen"
+msgstr "Em todas as telas"
+
+msgid "Nowhere"
+msgstr "Em nenhuma"
+
+msgid "On {screen}"
+msgstr "Em {screen}"
+
+msgid "Status text"
+msgstr "Texto de status"
+
+msgid "As in your Sway config"
+msgstr "Como no seu config do Sway"
+
+msgid "Restore: remove this setting from Sway Tweaks"
+msgstr "Restaurar: tirar este ajuste do Sway Tweaks"
 
 msgid "Layout of new workspaces"
 msgstr "Layout das áreas de trabalho novas"
@@ -263,17 +526,11 @@ msgstr "Em todas as áreas de trabalho"
 msgid "Windows that open floating (by app ID)"
 msgstr "Janelas que abrem flutuando (pelo ID do app)"
 
-msgid "Add"
-msgstr "Adicionar"
-
 msgid "The app ID of an open window: swaymsg -t get_tree, \"app_id\""
 msgstr "O ID do app de uma janela aberta: swaymsg -t get_tree, \"app_id\""
 
 msgid "An app ID has only letters, digits, '.', '-' and '_'."
 msgstr "Um ID de app só tem letras, números, '.', '-' e '_'."
-
-msgid "Remove"
-msgstr "Tirar"
 
 msgid "Remove the rule for {app_id}?"
 msgstr "Tirar a regra de {app_id}?"
@@ -285,8 +542,12 @@ msgstr ""
 "O Sway só esquece uma regra recarregando o config: a barra e os programas "
 "iniciados com exec_always reiniciam."
 
-msgid "Cancel"
-msgstr "Cancelar"
-
 msgid "Remove and reload"
 msgstr "Tirar e recarregar"
+
+#~ msgid ""
+#~ "These keys are set in {file}, line {line}, which wins over Sway Tweaks. "
+#~ "Change them there."
+#~ msgstr ""
+#~ "Estas teclas estão definidas em {file}, linha {line}, que vale sobre o "
+#~ "Sway Tweaks. Mude lá."

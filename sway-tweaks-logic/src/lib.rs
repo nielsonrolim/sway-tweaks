@@ -8,13 +8,16 @@
 //!   colchetes são palavras próprias; o conteúdo de um bloco (`input type:touchpad { tap enabled }`) vem com
 //!   as palavras do cabeçalho na frente (`input type:touchpad tap enabled`); cada arquivo incluído aparece
 //!   como `include <caminho achado>`, no arquivo que o inclui;
-//! - o `model` diz a que ajuste uma diretiva pertence ([`model::key_of`]);
+//! - o `model` diz a que ajuste uma diretiva pertence ([`model::key_of`], e [`model::keys_of`] com o `input *`, que muda mais de um);
 //! - o `reader::conflicts` junta os dois e acha o que é lido depois do nosso arquivo.
 
 pub mod apply;
 pub mod autotiling;
+pub mod bar;
 pub mod file;
+pub mod input;
 pub mod model;
 pub mod reader;
 pub mod save;
 pub mod session;
+pub mod shortcuts;

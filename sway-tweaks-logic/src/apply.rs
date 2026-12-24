@@ -24,7 +24,8 @@ fn reload() -> Apply {
 pub fn change(key: Key, value: &str) -> Apply {
     let line = format!("{} {value}", directive(key));
     match key {
-        Key::WorkspaceLayout | Key::FloatRule => reload(),
+        // A barra pede o id dela: [`crate::bar::change`]
+        Key::WorkspaceLayout | Key::FloatRule | Key::Bar(_) => reload(),
         Key::DefaultBorder => now(vec![line, format!("[tiling] border {value}")]),
         Key::DefaultFloatingBorder => now(vec![line, format!("[floating] border {value}")]),
         Key::GapsInner => now(vec![line, format!("gaps inner all set {value}")]),

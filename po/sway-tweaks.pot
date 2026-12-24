@@ -8,13 +8,13 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-23 12:06-0300\n"
+"POT-Creation-Date: 2026-12-24 00:52-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
 msgid "Sway refused the new settings; nothing was saved."
@@ -47,6 +47,15 @@ msgstr ""
 msgid "Workspaces and layout"
 msgstr ""
 
+msgid "Mouse and touchpad"
+msgstr ""
+
+msgid "Shortcuts"
+msgstr ""
+
+msgid "Bar"
+msgstr ""
+
 msgid "No border"
 msgstr ""
 
@@ -54,21 +63,6 @@ msgid "Line"
 msgstr ""
 
 msgid "Title bar"
-msgstr ""
-
-msgid "Border"
-msgstr ""
-
-msgid "Background"
-msgstr ""
-
-msgid "Text"
-msgstr ""
-
-msgid "Indicator"
-msgstr ""
-
-msgid "Window border"
 msgstr ""
 
 msgid "Border of tiled windows"
@@ -114,6 +108,21 @@ msgid "Open Theme"
 msgstr ""
 
 msgid "Border colours: border, background, text, indicator and window border"
+msgstr ""
+
+msgid "Border"
+msgstr ""
+
+msgid "Background"
+msgstr ""
+
+msgid "Text"
+msgstr ""
+
+msgid "Indicator"
+msgstr ""
+
+msgid "Window border"
 msgstr ""
 
 msgid "Focused window"
@@ -220,10 +229,250 @@ msgid ""
 "end of {config}:"
 msgstr ""
 
-msgid "Restore: remove this setting from Sway Tweaks"
+msgid "Device default"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Mouse"
+msgstr ""
+
+msgid "Acceleration"
+msgstr ""
+
+msgid "Faster when the hand is faster"
+msgstr ""
+
+msgid "Always the same"
+msgstr ""
+
+msgid "Left and right together are the middle button"
+msgstr ""
+
+msgid "Touchpad"
+msgstr ""
+
+msgid "Scroll with"
+msgstr ""
+
+msgid "Two fingers"
+msgstr ""
+
+msgid "The edge"
+msgstr ""
+
+msgid "Right and middle click when pressing"
+msgstr ""
+
+msgid "By the area pressed"
+msgstr ""
+
+msgid "By the number of fingers"
+msgstr ""
+
+msgid "Tap with two and three fingers"
+msgstr ""
+
+msgid "Right click and middle click"
+msgstr ""
+
+msgid "Middle click and right click"
+msgstr ""
+
+msgid "Tap and drag"
+msgstr ""
+
+msgid "Keep dragging when the finger lifts"
+msgstr ""
+
+msgid "With a mouse connected"
+msgstr ""
+
+msgid "The touchpad stays on"
+msgstr ""
+
+msgid "The touchpad turns off"
+msgstr ""
+
+msgid "Pointer"
+msgstr ""
+
+msgid "Hide the pointer while typing"
+msgstr ""
+
+msgid "Scrolling speed"
+msgstr ""
+
+msgid "Hide the still pointer after (seconds, 0 is never)"
 msgstr ""
 
 msgid "Set again in {file}, line {line}, which wins over this setting"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "New shortcut"
+msgstr ""
+
+msgid "Choose the keys"
+msgstr ""
+
+msgid "Keys"
+msgstr ""
+
+msgid "A command"
+msgstr ""
+
+msgid "Opens"
+msgstr ""
+
+msgid "Command"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "Choose the keys first."
+msgstr ""
+
+msgid ""
+"Sway would put its own {name} in this command. Use another name, or a script."
+msgstr ""
+
+msgid "Type a command, or choose an app."
+msgstr ""
+
+msgid ""
+"Sway ends a command at ';' and ','. Put that part in quotes: sh -c 'first; "
+"second'."
+msgstr ""
+
+msgid "A quote is not closed."
+msgstr ""
+
+msgid ""
+"Sway cannot run this from a shortcut. Put it in a script and use its name."
+msgstr ""
+
+msgid "Press the keys (Esc cancels)"
+msgstr ""
+
+msgid "Use Super, Ctrl or Alt with another key."
+msgstr ""
+
+msgid ""
+"These keys are set in {file}, line {line}, and Sway Tweaks cannot replace "
+"that. Change them there."
+msgstr ""
+
+msgid "Replace what {keys} does?"
+msgstr ""
+
+msgid "Now: {command}"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "Remove these settings"
+msgstr ""
+
+msgid "Position"
+msgstr ""
+
+msgid "Top"
+msgstr ""
+
+msgid "Bottom"
+msgstr ""
+
+msgid "Show the bar"
+msgstr ""
+
+msgid "While the modifier key is held"
+msgstr ""
+
+msgid "Workspace buttons"
+msgstr ""
+
+msgid "Hide the number in workspace names such as “1: web”"
+msgstr ""
+
+msgid "Colours"
+msgstr ""
+
+msgid "Separator"
+msgstr ""
+
+msgid "Workspace buttons: border, background and text"
+msgstr ""
+
+msgid "Focused workspace"
+msgstr ""
+
+msgid "Workspace on another screen"
+msgstr ""
+
+msgid "Other workspaces"
+msgstr ""
+
+msgid "Urgent workspace"
+msgstr ""
+
+msgid "Swaydesk has its own bar: change it in Settings, under Desktop."
+msgstr ""
+
+msgid "Your Sway config has no bar of Sway's own."
+msgstr ""
+
+msgid ""
+"Your Sway config has more than one bar, or one with an unusual name: change "
+"them there."
+msgstr ""
+
+msgid "{program} draws the bar of your Sway config: change it there."
+msgstr ""
+
+msgid ""
+"Your Sway config has its bar after the line that includes Sway Tweaks. Move "
+"that line to the end to change the bar here."
+msgstr ""
+
+msgid ""
+"Your Sway config no longer has the bar these settings are for, so they open "
+"another one."
+msgstr ""
+
+msgid "Font"
+msgstr ""
+
+msgid "System tray"
+msgstr ""
+
+msgid "On every screen"
+msgstr ""
+
+msgid "Nowhere"
+msgstr ""
+
+msgid "On {screen}"
+msgstr ""
+
+msgid "Status text"
+msgstr ""
+
+msgid "As in your Sway config"
+msgstr ""
+
+msgid "Restore: remove this setting from Sway Tweaks"
 msgstr ""
 
 msgid "Layout of new workspaces"
@@ -260,16 +509,10 @@ msgstr ""
 msgid "Windows that open floating (by app ID)"
 msgstr ""
 
-msgid "Add"
-msgstr ""
-
 msgid "The app ID of an open window: swaymsg -t get_tree, \"app_id\""
 msgstr ""
 
 msgid "An app ID has only letters, digits, '.', '-' and '_'."
-msgstr ""
-
-msgid "Remove"
 msgstr ""
 
 msgid "Remove the rule for {app_id}?"
@@ -278,9 +521,6 @@ msgstr ""
 msgid ""
 "Sway can only forget a rule by reloading its config: the bar and the "
 "programs started with exec_always restart."
-msgstr ""
-
-msgid "Cancel"
 msgstr ""
 
 msgid "Remove and reload"

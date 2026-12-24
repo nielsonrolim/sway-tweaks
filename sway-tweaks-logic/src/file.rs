@@ -8,12 +8,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{app_id_criterion, float_rule, key_of, valid_app_id, ClientClass, Floating, Key};
+use crate::shortcuts::{self, Combo};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tweaks {
     values: BTreeMap<Key, String>,
     float_rules: BTreeSet<String>,
     exec: Option<String>,
+    shortcuts: BTreeMap<Combo, String>,
+    /// A barra dos ajustes `Key::Bar`.
+    bar_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,7 +36,7 @@ impl Tweaks {
 
     /// Guarda o valor (o que vem depois do nome da diretiva, `pixel 2`, `8`, `#rrggbb …`) se ele for válido.
     pub fn set(&mut self, key: Key, value: &str) -> Result<(), Invalid> {
-        if !valid(key, value) {
+        if !valid(key, value) || (matches!(key, Key::Bar(_)) && self.bar_id.is_none()) {
             return Err(Invalid { key, value: value.into() });
         }
         self.values.insert(key, value.split_whitespace().collect::<Vec<_>>().join(" "));
@@ -41,6 +45,32 @@ impl Tweaks {
 
     pub fn unset(&mut self, key: Key) {
         self.values.remove(&key);
+    }
+
+    /// A barra que os ajustes `Key::Bar` mudam: antes do primeiro deles.
+    pub fn set_bar_id(&mut self, id: &str) -> Result<(), String> {
+        if !crate::bar::valid_id(id) {
+            return Err(id.into());
+        }
+        self.bar_id = Some(id.into());
+        Ok(())
+    }
+
+    /// O id que está no arquivo: só com algum ajuste da barra.
+    pub fn bar_id(&self) -> Option<&str> {
+        self.bar_id.as_deref().filter(|_| self.bar_values().next().is_some())
+    }
+
+    pub fn clear_bar(&mut self) {
+        self.values.retain(|key, _| !matches!(key, Key::Bar(_)));
+        self.bar_id = None;
+    }
+
+    fn bar_values(&self) -> impl Iterator<Item = (crate::bar::Bar, &str)> {
+        self.values.iter().filter_map(|(key, value)| match key {
+            Key::Bar(bar) => Some((*bar, value.as_str())),
+            _ => None,
+        })
     }
 
     pub fn add_float_rule(&mut self, app_id: &str) -> Result<(), Invalid> {
@@ -75,9 +105,28 @@ impl Tweaks {
         Ok(())
     }
 
+    /// Um atalho novo, ou outro comando para a combinação que o app já tem.
+    pub fn add_shortcut(&mut self, combo: Combo, command: &str) -> Result<(), String> {
+        let command = command.trim();
+        if !combo.usable() {
+            return Err(combo.to_string());
+        }
+        shortcuts::check_command(command).map_err(|_| command.to_string())?;
+        self.shortcuts.insert(combo, command.into());
+        Ok(())
+    }
+
+    pub fn remove_shortcut(&mut self, combo: &Combo) -> bool {
+        self.shortcuts.remove(combo).is_some()
+    }
+
+    pub fn shortcuts(&self) -> impl Iterator<Item = (&Combo, &str)> {
+        self.shortcuts.iter().map(|(combo, command)| (combo, command.as_str()))
+    }
+
     pub fn render(&self) -> String {
         let mut text = String::from(HEADER);
-        for (key, value) in &self.values {
+        for (key, value) in self.values.iter().filter(|(key, _)| !matches!(key, Key::Bar(_))) {
             text.push_str(&directive(*key));
             text.push(' ');
             text.push_str(value);
@@ -85,6 +134,17 @@ impl Tweaks {
         }
         for app_id in &self.float_rules {
             text.push_str(&format!("for_window [app_id=\"{}\"] floating enable\n", app_id_criterion(app_id)));
+        }
+        for (combo, command) in &self.shortcuts {
+            text.push_str(&shortcuts::line(combo, command));
+            text.push('\n');
+        }
+        if let Some(id) = self.bar_id() {
+            text.push_str(&format!("bar {id} {{\n"));
+            for line in self.bar_values().flat_map(|(bar, value)| crate::bar::lines(bar, value)) {
+                text.push_str(&format!("    {line}\n"));
+            }
+            text.push_str("}\n");
         }
         if let Some(line) = &self.exec {
             text.push_str(line);
@@ -97,10 +157,29 @@ impl Tweaks {
     /// fora.
     pub fn parse(text: &str) -> Tweaks {
         let mut tweaks = Tweaks::default();
+        let mut in_bar = false;
         for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
-            let words: Vec<String> = line.split_whitespace().map(String::from).collect();
+            let mut words: Vec<String> = line.split_whitespace().map(String::from).collect();
+            if let [bar, id, open] = words.as_slice() {
+                if bar == "bar" && open == "{" {
+                    in_bar = tweaks.set_bar_id(id).is_ok();
+                    continue;
+                }
+            }
+            if in_bar {
+                in_bar = line != "}";
+                words.insert(0, "bar".into());
+                if let Some(key) = crate::bar::key(&words) {
+                    let _ = tweaks.set(Key::Bar(key), &crate::bar::value(&words, key).unwrap_or_default());
+                }
+                continue;
+            }
             if known_exec(line) {
                 tweaks.exec = Some(words.join(" "));
+                continue;
+            }
+            if let Some((combo, command)) = shortcuts::parse_line(line) {
+                let _ = tweaks.add_shortcut(combo, &command);
                 continue;
             }
             match key_of(&words) {
@@ -109,8 +188,9 @@ impl Tweaks {
                         let _ = tweaks.add_float_rule(&rule.app_id);
                     }
                 }
+                Some(Key::Bar(_)) => {}
                 Some(key) => {
-                    let skip = if matches!(key, Key::GapsInner | Key::GapsOuter) { 2 } else { 1 };
+                    let skip = directive(key).split(' ').count();
                     if key == Key::GapsOuter && !words[1].eq_ignore_ascii_case("outer") {
                         continue;
                     }
@@ -158,6 +238,8 @@ pub(crate) fn directive(key: Key) -> String {
         Key::ClientColor(ClientClass::Unfocused) => "client.unfocused",
         Key::ClientColor(ClientClass::Urgent) => "client.urgent",
         Key::FloatRule => "for_window",
+        Key::Input(input) => input.directive(),
+        Key::Bar(bar) => bar.name(),
     }
     .into()
 }
@@ -166,7 +248,7 @@ fn number_in(word: &str, range: std::ops::RangeInclusive<i32>) -> bool {
     word.parse::<i32>().is_ok_and(|n| range.contains(&n))
 }
 
-fn colour(word: &str) -> bool {
+pub(crate) fn colour(word: &str) -> bool {
     word.strip_prefix('#')
         .is_some_and(|hex| matches!(hex.len(), 6 | 8) && hex.chars().all(|c| c.is_ascii_hexdigit()))
 }
@@ -209,6 +291,8 @@ fn valid(key: Key, value: &str) -> bool {
         Key::WorkspaceAutoBackAndForth => one_of(&["yes", "no"]),
         Key::ClientColor(_) => (3..=5).contains(&words.len()) && words.iter().all(|w| colour(w)),
         Key::FloatRule => false,
+        Key::Input(input) => crate::input::valid(input, &words),
+        Key::Bar(bar) => crate::bar::valid(bar, &words),
     }
 }
 

@@ -8,6 +8,7 @@
 //!   com as aspas de dentro (`[app_id="x y"]`); `,` e `;` fora de aspas e colchetes são palavras à parte, para
 //!   `floating enable, move scratchpad` não grudar a vírgula em `enable`;
 //! - o conteúdo de um bloco (`input * { ... }`) leva as palavras do cabeçalho na frente, como o Sway o entende;
+//! - o começo de um bloco `bar` dá também uma diretiva, com o `{` no fim, para o [`crate::bar`] contar as barras;
 //! - cada arquivo que um `include` encontra dá uma diretiva `include <caminho>` (o arquivo é o que tem o `include`),
 //!   para o [`conflicts`] achar a posição de um arquivo que não tem nenhuma diretiva. Um include sem arquivo é
 //!   ignorado, como no Sway.
@@ -96,6 +97,10 @@ impl Reader<'_> {
                 split_words(&self.replace_vars(trimmed))
             };
             if words.last().map(String::as_str) == Some("{") {
+                // Sem o começo do bloco, duas barras sem id seriam uma só nas diretivas
+                if prefix.is_empty() && words.first().is_some_and(|w| w.eq_ignore_ascii_case("bar")) {
+                    self.out.push(Directive { file: path.to_path_buf(), line, words: words.clone() });
+                }
                 words.pop();
                 blocks.push(words);
                 continue;
@@ -352,14 +357,14 @@ fn matches(pattern: &[char], name: &[char]) -> bool {
 
 /// Os ajustes que uma diretiva lida depois de `ours` redefine (usa `model::key_of`).
 pub fn conflicts(directives: &[Directive], ours: &Path) -> Vec<Conflict> {
-    conflicts_with(directives, ours, crate::model::key_of, |words| crate::model::float_rule(words).map(|rule| rule.app_id))
+    conflicts_with(directives, ours, crate::model::keys_of, |words| crate::model::float_rule(words).map(|rule| rule.app_id))
 }
 
 /// O [`conflicts`] com a função que diz a que ajuste uma diretiva pertence.
-pub fn conflicts_with(
+pub fn conflicts_with<K: IntoIterator<Item = Key>>(
     directives: &[Directive],
     ours: &Path,
-    key_of: impl Fn(&[String]) -> Option<Key>,
+    keys_of: impl Fn(&[String]) -> K,
     app_id_of: impl Fn(&[String]) -> Option<String>,
 ) -> Vec<Conflict> {
     let same = |a: &Path| a == ours || canonical(a) == canonical(ours);
@@ -373,17 +378,15 @@ pub fn conflicts_with(
     // Uma regra de flutuar só entra em conflito com outra do mesmo app_id: as de outros apps se somam à nossa
     let our_apps: HashSet<String> = directives
         .iter()
-        .filter(|d| same(&d.file) && key_of(&d.words) == Some(Key::FloatRule))
+        .filter(|d| same(&d.file) && keys_of(&d.words).into_iter().any(|k| k == Key::FloatRule))
         .filter_map(|d| app_id_of(&d.words))
         .collect();
     directives[position..]
         .iter()
         .filter(|d| !same(&d.file))
-        .filter_map(|d| {
-            let key = key_of(&d.words)?;
-            let counts = key != Key::FloatRule || app_id_of(&d.words).is_some_and(|app| our_apps.contains(&app));
-            counts.then(|| Conflict { key, file: d.file.clone(), line: d.line })
-        })
+        .flat_map(|d| keys_of(&d.words).into_iter().map(move |key| (d, key)))
+        .filter(|(d, key)| *key != Key::FloatRule || app_id_of(&d.words).is_some_and(|app| our_apps.contains(&app)))
+        .map(|(d, key)| Conflict { key, file: d.file.clone(), line: d.line })
         .collect()
 }
 

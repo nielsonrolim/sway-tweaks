@@ -86,7 +86,7 @@ pub(super) fn row(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, co
     }));
 }
 
-/// Uma lista de escolhas: (valor do Sway, rótulo).
+/// Uma lista de escolhas: (valor do Sway, rótulo). O valor vazio é "sem a linha do app".
 pub(super) fn choice(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, options: Vec<(&'static str, String)>) {
     let labels: Vec<&str> = options.iter().map(|(_, l)| l.as_str()).collect();
     let dropdown = gtk4::DropDown::from_strings(&labels);
@@ -96,13 +96,15 @@ pub(super) fn choice(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str,
     let values_ = values.clone();
     dropdown.connect_selected_notify(move |d| {
         if let (Some(app), Some(value)) = (weak.upgrade(), values_.get(d.selected() as usize)) {
-            app.change(key, Some(value.to_string()));
+            app.change(key, Some(value.to_string()).filter(|v| !v.is_empty()));
         }
     });
     app.refreshers.borrow_mut().push(Box::new(move |state: &State| {
         let value = state.effective(key);
         let words: Vec<&str> = value.split_whitespace().collect();
         let value = words.last().copied().unwrap_or("");
+        // O drag_lock do Sway 1.11 tem dois jeitos de estar ligado
+        let value = value.strip_suffix("_sticky").unwrap_or(value);
         if let Some(i) = values.iter().position(|v| *v == value) {
             dropdown.set_selected(i as u32);
         }

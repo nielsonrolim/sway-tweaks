@@ -20,6 +20,10 @@ pub enum Key {
     ClientColor(ClientClass),
     /// `for_window [app_id=…] floating enable`; o valor é o app_id.
     FloatRule,
+    /// Mouse, touchpad e cursor: em [`crate::input`].
+    Input(crate::input::Input),
+    /// A swaybar: em [`crate::bar`].
+    Bar(crate::bar::Bar),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -112,13 +116,29 @@ pub fn key_of(words: &[String]) -> Option<Key> {
         "client.focused_inactive" => Key::ClientColor(ClientClass::FocusedInactive),
         "client.unfocused" => Key::ClientColor(ClientClass::Unfocused),
         "client.urgent" => Key::ClientColor(ClientClass::Urgent),
+        "bar" => Key::Bar(crate::bar::key(words)?),
         "for_window" => {
             float_rule(words)?;
             Key::FloatRule
         }
+        "input" | "seat" => {
+            // Só a linha do próprio alvo: um `input *` muda mais de um ajuste ([`keys_of`])
+            let input = crate::input::keys(words).into_iter().find(|k| {
+                k.directive().split(' ').zip(words).all(|(ours, word)| word.eq_ignore_ascii_case(ours))
+            })?;
+            Key::Input(input)
+        }
         _ => return None,
     };
     Some(key)
+}
+
+/// Todos os ajustes que uma diretiva muda: um só, menos um `input *`, que vale para o mouse e o touchpad.
+pub fn keys_of(words: &[String]) -> Vec<Key> {
+    match crate::input::keys(words) {
+        inputs if inputs.is_empty() => key_of(words).into_iter().collect(),
+        inputs => inputs.into_iter().map(Key::Input).collect(),
+    }
 }
 
 #[cfg(test)]

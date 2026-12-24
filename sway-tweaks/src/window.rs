@@ -1,4 +1,4 @@
-//! A janela: quatro páginas de ajustes (uma por arquivo, em `window/`), cada controle ligado a uma chave do `model`.
+//! A janela: sete páginas de ajustes (uma por arquivo, em `window/`), cada controle ligado a uma chave do `model`.
 //!
 //! Cada mudança grava o `40-sway-tweaks.conf` (conferido pelo Sway antes) e aplica na hora pelo `swaymsg`;
 //! o que só vale depois de recarregar o Sway mostra uma faixa com o botão de recarregar. Tudo o que espera
@@ -14,9 +14,10 @@ use gtk4::prelude::*;
 use gtk4::{gdk, gio, glib};
 use sway_tweaks_logic::autotiling::{self, Choice};
 use sway_tweaks_logic::file::Tweaks;
+use sway_tweaks_logic::input::Input;
 use sway_tweaks_logic::model::{valid_app_id, ClientClass, Key};
 use sway_tweaks_logic::reader::{self, Conflict, Directive};
-use sway_tweaks_logic::{apply, save, session};
+use sway_tweaks_logic::{apply, bar, save, session};
 
 use crate::i18n::tr;
 use crate::sway;
@@ -25,13 +26,19 @@ mod borders;
 mod focus;
 mod gaps;
 mod include;
+mod input;
+mod keys;
+mod swaybar;
 mod widgets;
 mod workspaces;
 
-use borders::page_borders;
+use borders::{colours, page_borders};
 use focus::page_focus;
 use gaps::page_gaps;
 use include::include_bar;
+use input::page_input;
+use keys::page_keys;
+use swaybar::page_bar;
 use widgets::*;
 use workspaces::page_workspaces;
 
@@ -54,6 +61,12 @@ fn sway_default(key: Key) -> &'static str {
         Key::ClientColor(ClientClass::Unfocused) => "#333333 #222222 #888888 #292d2e #222222",
         Key::ClientColor(ClientClass::Urgent) => "#2f343a #900000 #ffffff #900000 #900000",
         Key::FloatRule => "",
+        Key::Input(Input::MouseScrollFactor | Input::TouchpadScrollFactor) => "1",
+        Key::Input(Input::HideCursor) => "0",
+        Key::Input(Input::HideCursorTyping) => "disable",
+        // O padrão do dispositivo: não há um valor para mostrar nem para voltar sem recarregar
+        Key::Input(_) => "",
+        Key::Bar(bar) => bar.default_value(),
     }
 }
 
@@ -98,6 +111,7 @@ pub struct State {
     follows_theme: bool,
     conflicts: Vec<Conflict>,
     auto: Auto,
+    bar: bar::Which,
 }
 
 /// O config do Sway desta sessão: o do `sway -c`, quando o Sway dono do `SWAYSOCK` (do mesmo usuário) foi
@@ -163,6 +177,7 @@ fn snapshot(paths: &Paths) -> State {
         read: session::is_read(&directives, &paths.ours),
         follows_theme: session::follows_theme(&directives),
         conflicts: reader::conflicts(&directives, &paths.ours),
+        bar: bar::which(&directives, &paths.ours, tweaks.bar_id()),
         paths: paths.clone(),
         main,
         given_with_c,
@@ -191,6 +206,7 @@ impl State {
                 error: None,
                 workspaces_supported: false,
             },
+            bar: bar::Which::None,
         }
     }
 
@@ -363,18 +379,33 @@ impl Tweaker {
         let (tweaks, plan, ours) = {
             let state = self.state.borrow();
             let mut tweaks = state.tweaks.clone();
+            // Os ajustes da barra são da barra do config; sem uma só, a página não tem controles
+            let bar_id = match &state.bar {
+                bar::Which::One(id) => id.clone(),
+                _ => String::new(),
+            };
             let plan = match &value {
                 Some(v) => {
+                    if matches!(key, Key::Bar(_)) {
+                        let _ = tweaks.set_bar_id(&bar_id);
+                    }
                     if let Err(e) = tweaks.set(key, v) {
                         drop(state);
                         self.show_errors(&[format!("{}: {}", tr("Invalid value"), e.value)]);
                         return;
                     }
-                    apply::change(key, v)
+                    match key {
+                        Key::Bar(bar) => bar::change(&bar_id, bar, v),
+                        _ => apply::change(key, v),
+                    }
                 }
                 None => {
                     tweaks.unset(key);
-                    apply::restore(key, state.without_ours(key).as_deref())
+                    let before = state.without_ours(key);
+                    match key {
+                        Key::Bar(bar) => bar::restore(&bar_id, bar, before.as_deref()),
+                        _ => apply::restore(key, before.as_deref()),
+                    }
                 }
             };
             (tweaks, plan, state.paths.ours.clone())
@@ -467,11 +498,14 @@ pub fn open(application: &gtk4::Application) -> Rc<Tweaker> {
 
     let stack = gtk4::Stack::new();
     stack.set_hexpand(true);
-    let pages: [(&str, String, gtk4::Box); 4] = [
+    let pages: [(&str, String, gtk4::Box); 7] = [
         ("borders", tr("Windows and borders"), page_borders(&app)),
         ("gaps", tr("Gaps"), page_gaps(&app)),
         ("focus", tr("Focus and mouse"), page_focus(&app)),
         ("workspaces", tr("Workspaces and layout"), page_workspaces(&app)),
+        ("input", tr("Mouse and touchpad"), page_input(&app)),
+        ("keys", tr("Shortcuts"), page_keys(&app)),
+        ("bar", tr("Bar"), page_bar(&app)),
     ];
     for (name, title, page) in pages {
         let scroll = gtk4::ScrolledWindow::new();

@@ -50,17 +50,17 @@ fn border(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str) {
 
 fn hex(rgba: &gdk::RGBA) -> String {
     let c = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", c(rgba.red()), c(rgba.green()), c(rgba.blue()))
+    let solid = format!("#{:02x}{:02x}{:02x}", c(rgba.red()), c(rgba.green()), c(rgba.blue()));
+    if rgba.is_opaque() { solid } else { format!("{solid}{:02x}", c(rgba.alpha())) }
 }
 
-/// As cinco cores de uma classe (borda, fundo, texto, indicador, borda do filho).
-fn colours(app: &Rc<Tweaker>, page: &gtk4::Box, class: ClientClass, title: &str) {
-    let key = Key::ClientColor(class);
+/// As cores de um ajuste, um botão para cada nome. As de uma janela são cinco: borda, fundo, texto, indicador e borda
+/// do filho.
+pub(super) fn colours(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, names: &[String], title: &str) {
     let buttons: Vec<gtk4::ColorDialogButton> =
-        (0..5).map(|_| gtk4::ColorDialogButton::new(Some(gtk4::ColorDialog::new()))).collect();
-    let names = [tr("Border"), tr("Background"), tr("Text"), tr("Indicator"), tr("Window border")];
+        names.iter().map(|_| gtk4::ColorDialogButton::new(Some(gtk4::ColorDialog::new()))).collect();
     let all = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
-    for (button, name) in buttons.iter().zip(&names) {
+    for (button, name) in buttons.iter().zip(names) {
         button.set_tooltip_text(Some(name));
         all.append(button);
     }
@@ -82,7 +82,7 @@ fn colours(app: &Rc<Tweaker>, page: &gtk4::Box, class: ClientClass, title: &str)
         for (i, button) in buttons.iter().enumerate() {
             // Uma cor que o config não dá (só 3 ou 4) é a do padrão: o indicador, e a borda do filho é o fundo
             let word = words.get(i).copied().unwrap_or(if i == 4 { words.get(1).copied().unwrap_or(defaults[4]) } else { defaults[i] });
-            if let Ok(rgba) = gdk::RGBA::parse(&word[..word.len().min(7)]) {
+            if let Ok(rgba) = gdk::RGBA::parse(word) {
                 button.set_rgba(&rgba);
             }
         }
@@ -127,10 +127,11 @@ pub(super) fn page_borders(app: &Rc<Tweaker>) -> gtk4::Box {
     page.append(&themed);
     let own = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
     own.append(&label(&tr("Border colours: border, background, text, indicator and window border")));
-    colours(app, &own, ClientClass::Focused, &tr("Focused window"));
-    colours(app, &own, ClientClass::FocusedInactive, &tr("Focused window of another group"));
-    colours(app, &own, ClientClass::Unfocused, &tr("Other windows"));
-    colours(app, &own, ClientClass::Urgent, &tr("Urgent window"));
+    let names = [tr("Border"), tr("Background"), tr("Text"), tr("Indicator"), tr("Window border")];
+    colours(app, &own, Key::ClientColor(ClientClass::Focused), &names, &tr("Focused window"));
+    colours(app, &own, Key::ClientColor(ClientClass::FocusedInactive), &names, &tr("Focused window of another group"));
+    colours(app, &own, Key::ClientColor(ClientClass::Unfocused), &names, &tr("Other windows"));
+    colours(app, &own, Key::ClientColor(ClientClass::Urgent), &names, &tr("Urgent window"));
     page.append(&own);
     app.refreshers.borrow_mut().push(Box::new(move |state: &State| {
         themed.set_visible(state.follows_theme);

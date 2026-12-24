@@ -26,7 +26,7 @@ pub fn our_file(config_home: &Path) -> PathBuf {
     config_home.join("sway/config.d").join(FILE_NAME)
 }
 
-fn includes(directive: &Directive) -> Option<&Path> {
+pub(crate) fn includes(directive: &Directive) -> Option<&Path> {
     match directive.words.as_slice() {
         [include, path] if include == "include" => Some(Path::new(path)),
         _ => None,
@@ -60,6 +60,12 @@ pub fn earlier(directives: &[Directive], ours: &Path, key: Key) -> Option<String
 }
 
 fn value_of(words: &[String], key: Key) -> Option<String> {
+    if let Key::Input(input) = key {
+        return crate::input::value(words, input);
+    }
+    if let Key::Bar(bar) = key {
+        return crate::bar::value(words, bar);
+    }
     if crate::model::key_of(words)? != key {
         return None;
     }
@@ -166,21 +172,21 @@ pub fn without_ours(directives: &[Directive], ours: &Path, key: Key) -> Option<S
 
 /// O arquivo do app, com e sem os links resolvidos: os arquivos das diretivas já vêm do leitor sem links, e
 /// só os caminhos dos `include` (poucos) são resolvidos um a um.
-struct Ours {
+pub(crate) struct Ours {
     given: PathBuf,
     real: Option<PathBuf>,
 }
 
 impl Ours {
-    fn new(path: &Path) -> Ours {
+    pub(crate) fn new(path: &Path) -> Ours {
         Ours { given: path.to_path_buf(), real: std::fs::canonicalize(path).ok() }
     }
 
-    fn is(&self, path: &Path) -> bool {
+    pub(crate) fn is(&self, path: &Path) -> bool {
         path == self.given || self.real.as_deref() == Some(path)
     }
 
-    fn is_included_as(&self, path: &Path) -> bool {
+    pub(crate) fn is_included_as(&self, path: &Path) -> bool {
         self.is(path) || std::fs::canonicalize(path).is_ok_and(|p| self.is(&p))
     }
 }
