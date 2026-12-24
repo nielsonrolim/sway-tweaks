@@ -6,7 +6,8 @@ sway-tweaks \- settings for Sway: borders, gaps, focus and workspaces
 .SH DESCRIPTION
 .B sway-tweaks
 opens a window to change how Sway looks and behaves: the borders and the title
-bar, the gaps, the focus and the mouse, and the workspace layout. A change is
+bar, the opacity, the gaps, the focus, the workspace layout, the keyboard, the
+mouse and the touchpad, the shortcuts and the bar of Sway. A change is
 applied to the running Sway at once with
 .BR swaymsg (1)
 and kept in one file of its own,
@@ -18,6 +19,10 @@ With the
 .B autotiling
 package installed, the window can also start the spiral window arrangement,
 which alternates the split with each new window.
+With
+.B swaydesk\-main\-stack
+installed (a Swaydesk component), it can also start the main and stack
+arrangement: one window on the left, the others stacked on the right.
 .SH ENVIRONMENT
 .TP
 .B SWAY_TWEAKS_LOCALEDIR

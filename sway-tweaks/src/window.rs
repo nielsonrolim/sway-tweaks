@@ -143,7 +143,7 @@ fn config_in_use(paths: &Paths) -> (Option<PathBuf>, bool) {
 }
 
 /// Os autotiling desta sessão em execução agora.
-fn running_now() -> Vec<u32> {
+fn running_now() -> Vec<(u32, Choice)> {
     autotiling::running(Path::new("/proc"), &std::env::var("SWAYSOCK").unwrap_or_default())
 }
 
@@ -155,7 +155,7 @@ fn snapshot(paths: &Paths) -> State {
     let mut auto_state = autotiling::State {
         setup: autotiling::setup(&directives),
         user_runs_own: autotiling::user_runs_own(&directives, &paths.ours),
-        ours_has_exec: autotiling::ours_has_exec(&directives, &paths.ours),
+        ours: autotiling::our_exec(&directives, &paths.ours),
         running: running_now(),
         workspaces: autotiling::exec_workspaces(&directives, &paths.ours),
     };
@@ -177,8 +177,7 @@ fn snapshot(paths: &Paths) -> State {
                 Err(e) => (Choice::None, Some(format!("{}: {e}", program.display()))),
             }
         }
-        autotiling::Setup::Own if auto_state.ours_has_exec => (Choice::Spiral, None),
-        autotiling::Setup::Own => (Choice::None, None),
+        autotiling::Setup::Own => (auto_state.ours.unwrap_or(Choice::None), None),
     };
     State {
         read: session::is_read(&directives, &paths.ours),
@@ -208,7 +207,7 @@ impl State {
             follows_theme: false,
             conflicts: Vec::new(),
             auto: Auto {
-                state: autotiling::State { setup: autotiling::Setup::Own, user_runs_own: false, ours_has_exec: false, running: Vec::new(), workspaces: Vec::new() },
+                state: autotiling::State { setup: autotiling::Setup::Own, user_runs_own: false, ours: None, running: Vec::new(), workspaces: Vec::new() },
                 current: Choice::None,
                 error: None,
                 workspaces_supported: false,

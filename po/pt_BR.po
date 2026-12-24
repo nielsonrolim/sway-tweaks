@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-24 02:48-0300\n"
+"POT-Creation-Date: 2026-12-24 05:10-0300\n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -600,22 +600,28 @@ msgstr "Em abas"
 msgid "Switching to the current workspace goes back to the previous one"
 msgstr "Ir para a área de trabalho atual volta para a anterior"
 
+msgid "Spiral"
+msgstr "Espiral"
+
+msgid "Main and stack"
+msgstr "Principal e pilha"
+
 msgid "Automatic tiling"
 msgstr "Organização automática"
 
 msgid "None (install the {package} package)"
 msgstr "Nenhuma (instale o pacote {package})"
 
-msgid "Spiral"
-msgstr "Espiral"
-
 msgid ""
-"Your own Sway config already starts autotiling; Sway Tweaks leaves it alone."
+"Your own Sway config already starts an automatic tiling tool; Sway Tweaks leaves it alone."
 msgstr ""
-"O seu config do Sway já inicia o autotiling; o Sway Tweaks não mexe nele."
+"O seu config do Sway já inicia uma organização automática; o Sway Tweaks não mexe nela."
 
 msgid "In every workspace"
 msgstr "Em todas as áreas de trabalho"
+
+msgid "Another window arrangement is already running; stop it first."
+msgstr "Já há outra organização automática em execução; pare-a primeiro."
 
 msgid "Windows that open floating (by app ID)"
 msgstr "Janelas que abrem flutuando (pelo ID do app)"
@@ -638,6 +644,12 @@ msgstr ""
 
 msgid "Remove and reload"
 msgstr "Tirar e recarregar"
+
+#~ msgid ""
+#~ "Your own Sway config already starts autotiling; Sway Tweaks leaves it "
+#~ "alone."
+#~ msgstr ""
+#~ "O seu config do Sway já inicia o autotiling; o Sway Tweaks não mexe nele."
 
 #~ msgid ""
 #~ "These keys are set in {file}, line {line}, which wins over Sway Tweaks. "

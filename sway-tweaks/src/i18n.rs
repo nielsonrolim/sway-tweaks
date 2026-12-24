@@ -1,13 +1,16 @@
 //! As traduções: o `sway-tweaks.mo` da língua da sessão, lido pelo crate `gettext` (sem a libc).
 
-use std::cell::RefCell;
+use std::sync::OnceLock;
 
 pub const DOMAIN: &str = "sway-tweaks";
 
-thread_local! {
-    static CATALOG: RefCell<Option<gettext::Catalog>> = const { RefCell::new(None) };
-    /// O do xkeyboard-config, com os nomes dos layouts do teclado.
-    static LAYOUTS: RefCell<Option<gettext::Catalog>> = const { RefCell::new(None) };
+/// Do programa todo: as mensagens de erro de gravar são montadas na thread que grava.
+static CATALOG: OnceLock<Vec<gettext::Catalog>> = OnceLock::new();
+/// O do xkeyboard-config, com os nomes dos layouts do teclado.
+static LAYOUTS: OnceLock<Vec<gettext::Catalog>> = OnceLock::new();
+
+fn translated(catalog: &OnceLock<Vec<gettext::Catalog>>, text: &str) -> String {
+    catalog.get().map_or_else(|| text.to_string(), |list| first_of(list, text))
 }
 
 /// As línguas pedidas, na ordem do gettext: LANGUAGE (lista), LC_ALL, LC_MESSAGES, LANG; `pt_BR.UTF-8` vira
@@ -38,26 +41,47 @@ pub fn languages(var: impl Fn(&str) -> Option<String>) -> Vec<String> {
     out
 }
 
-fn catalog(dir: &str, domain: &str) -> Option<gettext::Catalog> {
-    languages(|name| std::env::var(name).ok()).into_iter().find_map(|lang| {
-        let file = std::fs::File::open(format!("{dir}/{lang}/LC_MESSAGES/{domain}.mo")).ok()?;
-        gettext::Catalog::parse(file).ok()
-    })
+/// A tradução do primeiro catálogo que a tem.
+fn first_of(list: &[gettext::Catalog], text: &str) -> String {
+    list.iter().map(|c| c.gettext(text)).find(|t| *t != text).unwrap_or(text).to_string()
+}
+
+/// Os catálogos da primeira língua que tem algum, em qualquer das pastas: o de `pt_BR` e, para o que falta nele, o de `pt`.
+fn catalogs(dirs: &[&str], domain: &str, languages: &[String]) -> Vec<gettext::Catalog> {
+    let short = |lang: &str| lang.split('_').next().unwrap_or("").to_string();
+    let mut found: Vec<(String, gettext::Catalog)> = Vec::new();
+    for lang in languages {
+        for dir in dirs {
+            let file = std::fs::File::open(format!("{dir}/{lang}/LC_MESSAGES/{domain}.mo"));
+            let Some(catalog) = file.ok().and_then(|f| gettext::Catalog::parse(f).ok()) else { continue };
+            if found.first().is_none_or(|(first, _)| *first == short(lang)) {
+                found.push((short(lang), catalog));
+            }
+        }
+    }
+    found.into_iter().map(|(_, catalog)| catalog).collect()
 }
 
 /// O nome de um layout na língua da sessão.
 pub fn layout_name(name: &str) -> String {
-    LAYOUTS.with(|c| c.borrow().as_ref().map_or_else(|| name.to_string(), |cat| cat.gettext(name).to_string()))
+    translated(&LAYOUTS, name)
 }
 
 pub fn init() {
     let dir = std::env::var("SWAY_TWEAKS_LOCALEDIR").unwrap_or_else(|_| "/usr/share/locale".into());
-    CATALOG.with(|c| *c.borrow_mut() = catalog(&dir, DOMAIN));
-    LAYOUTS.with(|c| *c.borrow_mut() = catalog("/usr/share/locale", "xkeyboard-config"));
+    // O Ubuntu traz os catálogos dos pacotes dele na segunda pasta
+    let languages = languages(|name| std::env::var(name).ok());
+    keep(catalogs(&[&dir], DOMAIN, &languages), catalogs(&["/usr/share/locale", "/usr/share/locale-langpack"], "xkeyboard-config", &languages));
+}
+
+fn keep(texts: Vec<gettext::Catalog>, layouts: Vec<gettext::Catalog>) {
+    for (place, catalog) in [(&CATALOG, texts), (&LAYOUTS, layouts)] {
+        let _ = place.set(catalog);
+    }
 }
 
 pub fn tr(msgid: &str) -> String {
-    CATALOG.with(|c| c.borrow().as_ref().map_or_else(|| msgid.to_string(), |cat| cat.gettext(msgid).to_string()))
+    translated(&CATALOG, msgid)
 }
 
 #[cfg(test)]
@@ -66,6 +90,43 @@ mod tests {
 
     fn langs(vars: &[(&str, &str)]) -> Vec<String> {
         languages(|name| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| v.to_string()))
+    }
+
+    /// Um .mo com um texto só.
+    fn mo(id: &str, text: &str) -> Vec<u8> {
+        let (ids, texts) = (44, 44 + id.len() + 1);
+        let words = [0x950412de, 0, 1, 28, 36, 0, 44, id.len(), ids, text.len(), texts];
+        let mut bytes: Vec<u8> = words.iter().flat_map(|w| (*w as u32).to_le_bytes()).collect();
+        bytes.extend(id.bytes().chain([0]).chain(text.bytes()).chain([0]));
+        bytes
+    }
+
+    #[test]
+    fn a_text_comes_from_any_folder_and_from_the_short_form_of_the_language() {
+        let root = std::env::temp_dir().join(format!("sway-tweaks-i18n-{}", std::process::id()));
+        let put = |file: &str, id: &str, text: &str| {
+            let path = root.join(file).join("LC_MESSAGES/x.mo");
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, mo(id, text)).unwrap();
+        };
+        // O Ubuntu tira os catálogos da pasta de sempre e os traz no pacote da língua
+        put("langpack/pt_BR", "Brazil", "Brasil");
+        put("langpack/pt", "ThinkPad", "Portátil");
+        put("locale/es", "Dvorak", "Dvorak (es)");
+        let dirs = [root.join("locale"), root.join("langpack")].map(|d| d.display().to_string());
+        let languages = ["pt_BR", "pt", "es"].map(String::from);
+        let list = catalogs(&[&dirs[0], &dirs[1]], "x", &languages);
+        let texts = ["Brazil", "ThinkPad", "Dvorak"].map(|t| first_of(&list, t));
+        std::fs::remove_dir_all(&root).unwrap();
+        // A outra língua da lista não completa a primeira: um nome igual nas duas línguas viria na errada
+        assert_eq!(texts, ["Brasil", "Portátil", "Dvorak"]);
+    }
+
+    #[test]
+    fn the_messages_made_in_a_thread_are_translated_too() {
+        keep(vec![gettext::Catalog::parse(&mo("only in this test", "só neste teste")[..]).unwrap()], vec![]);
+        assert_eq!(tr("only in this test"), "só neste teste");
+        assert_eq!(std::thread::spawn(|| tr("only in this test")).join().unwrap(), "só neste teste");
     }
 
     #[test]

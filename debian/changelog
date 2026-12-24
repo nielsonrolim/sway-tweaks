@@ -1,3 +1,14 @@
+sway-tweaks (0.2.0-1) unstable; urgency=medium
+
+  * New pages: Keyboard (Caps Lock, Compose key; layouts and repeat without
+    Swaydesk's Settings), Mouse and touchpad, Shortcuts, and Bar.
+  * The opacity of app windows, with a list of apps that stay opaque.
+  * Automatic tiling only in the chosen workspaces, and the main and stack
+    arrangement when its program is installed.
+  * The error messages of a refused change come in the language of the session.
+
+ -- Nielson Rolim <nielsonrolim@users.noreply.github.com>  Thu, 24 Dec 2026 00:00:00 +0000
+
 sway-tweaks (0.1.1-1) unstable; urgency=medium
 
   * A second click on a control no longer undoes the first change, and clicks

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-24 02:48-0300\n"
+"POT-Creation-Date: 2026-12-24 05:10-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -582,20 +582,27 @@ msgstr ""
 msgid "Switching to the current workspace goes back to the previous one"
 msgstr ""
 
+msgid "Spiral"
+msgstr ""
+
+msgid "Main and stack"
+msgstr ""
+
 msgid "Automatic tiling"
 msgstr ""
 
 msgid "None (install the {package} package)"
 msgstr ""
 
-msgid "Spiral"
-msgstr ""
-
 msgid ""
-"Your own Sway config already starts autotiling; Sway Tweaks leaves it alone."
+"Your own Sway config already starts an automatic tiling tool; Sway Tweaks "
+"leaves it alone."
 msgstr ""
 
 msgid "In every workspace"
+msgstr ""
+
+msgid "Another window arrangement is already running; stop it first."
 msgstr ""
 
 msgid "Windows that open floating (by app ID)"

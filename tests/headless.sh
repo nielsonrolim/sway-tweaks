@@ -322,6 +322,22 @@ check "None, in the same window, stops it" sh -c "[ \$(pgrep -u $(id -u) -f '^au
 shot 10-auto
 pkill -u "$(id -u)" -f '^autotiling'
 stop
+# Principal e pilha (um swaydesk-main-stack falso) entra no lugar da Espiral
+printf '#!/bin/bash\nexec -a swaydesk-main-stack sleep 100000\n' >"$HOME/bin/swaydesk-main-stack"
+chmod +x "$HOME/bin/swaydesk-main-stack"
+start
+vp move 94 184 click
+vp move 1220 166 click
+vp move 1218 251 click
+sleep 3
+vp move 1220 166 click
+shot 10-tools
+vp move 1218 286 click
+sleep 3
+check "Main and stack replaces our spiral" sh -c "grep -qx 'exec swaydesk-main-stack' '$ours' && [ \$(pgrep -u $(id -u) -f '^autotiling' | wc -l) = 0 ] && [ \$(pgrep -u $(id -u) -f '^swaydesk-main-stack' | wc -l) = 1 ]"
+shot 10-main-stack
+pkill -u "$(id -u)" -f '^(autotiling|swaydesk-main-stack)'
+stop
 PATH=${PATH#*:}
 
 # 11. Atalhos: a combinação apertada no app vira um bindsym, e apertá-la depois roda o comando

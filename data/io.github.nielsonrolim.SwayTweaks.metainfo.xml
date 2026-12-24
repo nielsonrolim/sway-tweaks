@@ -8,10 +8,14 @@
   <description>
     <p>Sway Tweaks changes the settings of the Sway window manager in a window, and applies each change at once.</p>
     <ul>
-      <li>Windows and borders: border style and width, hidden edge borders, border colours</li>
+      <li>Windows and borders: border style and width, hidden edge borders, border colours, opacity</li>
       <li>Gaps between windows and at the screen edges</li>
       <li>Focus and mouse: focus follows the mouse, mouse warping, the key to move windows</li>
-      <li>Workspaces and layout: the layout of new workspaces, back and forth, windows that open floating, automatic tiling</li>
+      <li>Workspaces and layout: the layout of new workspaces, back and forth, windows that open floating, automatic tiling, in every workspace or only in some</li>
+      <li>Keyboard: what Caps Lock does and the Compose key; layouts and repeat when Swaydesk's Settings isn't installed</li>
+      <li>Mouse and touchpad: scrolling, acceleration, taps, hiding the pointer</li>
+      <li>Shortcuts: keys that open an app or run a command</li>
+      <li>Bar: position, colours, font and workspace buttons of Sway's own bar</li>
     </ul>
     <p>It writes only its own file, ~/.config/sway/config.d/40-sway-tweaks.conf, checked by Sway before it is saved.
     Lines you write by hand in a file read later always win, and the app shows where they are.</p>
@@ -33,6 +37,7 @@
     <binary>sway-tweaks</binary>
   </provides>
   <releases>
+    <release version="0.2.0" date="2026-12-24"/>
     <release version="0.1.1" date="2026-12-23"/>
     <release version="0.1.0" date="2026-12-06"/>
   </releases>

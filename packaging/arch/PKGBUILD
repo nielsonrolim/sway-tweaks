@@ -2,7 +2,7 @@
 # packaging/obs/make-source.sh gera o PKGBUILD do OBS com o tarball de origem (os crates em vendor/).
 # Maintainer: Nielson Rolim <nielsonrolim@users.noreply.github.com>
 pkgname=sway-tweaks
-pkgver=0.1.1
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Settings for Sway: borders, gaps, focus and workspaces"
 arch=(x86_64 aarch64)

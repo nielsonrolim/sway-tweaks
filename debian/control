@@ -18,7 +18,8 @@ Depends: ${shlibs:Depends}, ${misc:Depends}, sway
 Suggests: autotiling
 Description: Settings for Sway: borders, gaps, focus and workspaces
  A small GTK 4 app that changes how Sway looks and behaves: the borders and
- the title bar, the gaps, the focus and the mouse, and the workspace layout.
+ the title bar, the opacity, the gaps, the focus, the workspace layout, the
+ keyboard, the mouse and the touchpad, the shortcuts and Sway's own bar.
  It keeps its choices in one file of its own,
  ~/.config/sway/config.d/40-sway-tweaks.conf, and never rewrites your Sway
  config. The window arrangement (a spiral that alternates the split with each

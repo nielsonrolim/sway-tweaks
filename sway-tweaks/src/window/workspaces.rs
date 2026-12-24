@@ -15,6 +15,14 @@ pub(super) fn page_workspaces(app: &Rc<Tweaker>) -> gtk4::Box {
     page
 }
 
+fn choice_label(choice: Choice) -> String {
+    match choice {
+        Choice::Spiral => tr("Spiral"),
+        Choice::MainStack => tr("Main and stack"),
+        Choice::None => tr("None"),
+    }
+}
+
 fn auto_tiling(app: &Rc<Tweaker>, page: &gtk4::Box) {
     let path = std::env::var("PATH").unwrap_or_default();
     let tools = autotiling::installed(&path);
@@ -29,19 +37,17 @@ fn auto_tiling(app: &Rc<Tweaker>, page: &gtk4::Box) {
     outer.append(&warning);
     page.append(&outer);
     if tools.is_empty() {
-        let names: Vec<&str> = autotiling::TOOLS.iter().map(|t| t.package).collect();
-        line.append(&label(&tr("None (install the {package} package)").replace("{package}", &names.join(", "))));
+        // Só o da distro: o principal e pilha vem do Swaydesk, e o app não depende dele
+        line.append(&label(&tr("None (install the {package} package)").replace("{package}", autotiling::TOOLS[0].package)));
         return;
     }
     let mut choices = vec![(Choice::None, tr("None"))];
-    choices.extend(tools.iter().map(|t| (t.choice, match t.choice {
-        Choice::Spiral => tr("Spiral"),
-        Choice::None => tr("None"),
-    })));
+    choices.extend(tools.iter().map(|t| (t.choice, choice_label(t.choice))));
     let labels: Vec<&str> = choices.iter().map(|(_, l)| l.as_str()).collect();
-    let dropdown = gtk4::DropDown::from_strings(&labels);
+    let model = gtk4::StringList::new(&labels);
+    let dropdown = gtk4::DropDown::new(Some(model.clone()), gtk4::Expression::NONE);
     line.append(&dropdown);
-    let values: Vec<Choice> = choices.iter().map(|(c, _)| *c).collect();
+    let values: Rc<RefCell<Vec<Choice>>> = Rc::new(RefCell::new(choices.iter().map(|(c, _)| *c).collect()));
     let weak = Rc::downgrade(app);
     let values_ = values.clone();
     dropdown.connect_selected_notify(move |d| {
@@ -49,17 +55,25 @@ fn auto_tiling(app: &Rc<Tweaker>, page: &gtk4::Box) {
         if app.updating.get() {
             return;
         }
-        let Some(&choice) = values_.get(d.selected() as usize) else { return };
+        let Some(choice) = values_.borrow().get(d.selected() as usize).copied() else { return };
         choose_auto(&app, choice, None);
     });
     workspace_list(app, page);
     app.refreshers.borrow_mut().push(Box::new(move |state: &State| {
-        if let Some(i) = values.iter().position(|c| *c == state.auto.current) {
+        let current = state.auto.current;
+        // A escolha gravada, mesmo sem o programa dela instalado: senão a lista mostraria Nenhuma, e escolhê-la não
+        // tiraria a nossa linha
+        if !values.borrow().contains(&current) {
+            model.append(&choice_label(current));
+            values.borrow_mut().push(current);
+        }
+        let position = values.borrow().iter().position(|c| *c == current);
+        if let Some(i) = position {
             dropdown.set_selected(i as u32);
         }
         let mut notes = Vec::new();
         if state.auto.state.user_runs_own {
-            notes.push(tr("Your own Sway config already starts autotiling; Sway Tweaks leaves it alone."));
+            notes.push(tr("Your own Sway config already starts an automatic tiling tool; Sway Tweaks leaves it alone."));
         }
         notes.extend(state.auto.error.clone());
         warning.set_text(&notes.join("\n"));
@@ -149,6 +163,9 @@ fn choose_auto(app: &Rc<Tweaker>, choice: Choice, workspaces: Option<Vec<u32>>) 
             let list = workspaces.unwrap_or_else(|| auto.workspaces.clone());
             let plan = autotiling::plan(&auto, choice, &list);
             let mut new = tweaks.clone();
+            if plan.warning == Some(autotiling::Warning::OtherRunning) {
+                return vec![tr("Another window arrangement is already running; stop it first.")];
+            }
             if let Err(line) = new.set_exec(plan.exec_line.as_deref()) {
                 return vec![format!("{}: {line}", tr("Invalid value"))];
             }
