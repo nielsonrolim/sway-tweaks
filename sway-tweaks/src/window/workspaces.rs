@@ -50,8 +50,9 @@ fn auto_tiling(app: &Rc<Tweaker>, page: &gtk4::Box) {
             return;
         }
         let Some(&choice) = values_.get(d.selected() as usize) else { return };
-        choose_auto(&app, choice);
+        choose_auto(&app, choice, None);
     });
+    workspace_list(app, page);
     app.refreshers.borrow_mut().push(Box::new(move |state: &State| {
         if let Some(i) = values.iter().position(|c| *c == state.auto.current) {
             dropdown.set_selected(i as u32);
@@ -66,10 +67,73 @@ fn auto_tiling(app: &Rc<Tweaker>, page: &gtk4::Box) {
     }));
 }
 
-/// A organização automática: grava o `exec` (sem o Swaydesk) e inicia ou para a ferramenta.
-fn choose_auto(app: &Rc<Tweaker>, choice: Choice) {
+/// Em quais áreas de trabalho a organização vale: a chave "em todas" e, desligada, as áreas de 1 a 10. Só com uma
+/// organização escolhida. No Sway puro a lista só existe na linha do `exec`: passar por Nenhuma a esquece (no
+/// Swaydesk ela fica na chave).
+fn workspace_list(app: &Rc<Tweaker>, page: &gtk4::Box) {
+    let outer = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
+    let line = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
+    let name = label(&tr("In every workspace"));
+    name.set_hexpand(true);
+    line.append(&name);
+    let every = gtk4::Switch::new();
+    every.set_valign(gtk4::Align::Center);
+    line.append(&every);
+    outer.append(&line);
+    let boxes = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+    let checks: Vec<gtk4::CheckButton> = (1..=10u32).map(|n| gtk4::CheckButton::with_label(&n.to_string())).collect();
+    checks.iter().for_each(|c| boxes.append(c));
+    outer.append(&boxes);
+    page.append(&outer);
+    let weak = Rc::downgrade(app);
+    every.connect_active_notify(move |s| {
+        let Some(app) = weak.upgrade() else { return };
+        if app.updating.get() {
+            return;
+        }
+        // Desligada, começa com a primeira área: sem nenhuma, valeria em todas de novo
+        let list = if s.is_active() { vec![] } else { vec![1] };
+        let choice = app.state.borrow().auto.current;
+        choose_auto(&app, choice, Some(list));
+    });
+    let all: Rc<Vec<gtk4::CheckButton>> = Rc::new(checks);
+    for check in all.iter() {
+        let weak = Rc::downgrade(app);
+        let others = all.clone();
+        check.connect_toggled(move |_| {
+            let Some(app) = weak.upgrade() else { return };
+            if app.updating.get() {
+                return;
+            }
+            let (choice, current) = {
+                let state = app.state.borrow();
+                (state.auto.current, state.auto.state.workspaces.clone())
+            };
+            // As áreas acima de 10, gravadas à mão, ficam
+            let mut list: Vec<u32> = current.into_iter().filter(|n| *n > 10).collect();
+            list.extend((1u32..).zip(others.iter()).filter(|(_, c)| c.is_active()).map(|(n, _)| n));
+            list.sort_unstable();
+            choose_auto(&app, choice, Some(list));
+        });
+    }
+    app.refreshers.borrow_mut().push(Box::new(move |state: &State| {
+        let listed = &state.auto.state.workspaces;
+        outer.set_visible(state.auto.current != Choice::None && state.auto.workspaces_supported && !state.auto.state.user_runs_own);
+        every.set_active(listed.is_empty());
+        boxes.set_visible(!listed.is_empty());
+        for (n, check) in (1u32..).zip(all.iter()) {
+            check.set_active(listed.contains(&n));
+            // A única da lista não se desmarca: a lista vazia vale em todas as áreas
+            check.set_sensitive(listed[..] != [n]);
+        }
+    }));
+}
+
+/// A organização automática: grava o `exec` (sem o Swaydesk) e inicia ou para a ferramenta. `workspaces` None:
+/// a lista fica como está.
+fn choose_auto(app: &Rc<Tweaker>, choice: Choice, workspaces: Option<Vec<u32>>) {
     if app.busy.get() {
-        app.when_free(None, move |app| choose_auto(app, choice));
+        app.when_free(None, move |app| choose_auto(app, choice, workspaces));
         return;
     }
     let (auto, tweaks, ours) = {
@@ -82,7 +146,8 @@ fn choose_auto(app: &Rc<Tweaker>, choice: Choice) {
             // estava nele, e o plano de parar sairia sem o Kill
             let mut auto = auto;
             auto.running = running_now();
-            let plan = autotiling::plan(&auto, choice);
+            let list = workspaces.unwrap_or_else(|| auto.workspaces.clone());
+            let plan = autotiling::plan(&auto, choice, &list);
             let mut new = tweaks.clone();
             if let Err(line) = new.set_exec(plan.exec_line.as_deref()) {
                 return vec![format!("{}: {line}", tr("Invalid value"))];

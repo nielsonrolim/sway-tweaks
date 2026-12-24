@@ -219,6 +219,19 @@ vp move 1220 166 click
 vp move 1218 251 click
 sleep 3
 check "Spiral starts one autotiling" sh -c "[ \$(pgrep -u $(id -u) -f '^autotiling' | wc -l) = 1 ] && grep -qx 'exec autotiling' '$ours'"
+shot 10-spiral
+# As áreas de trabalho: desligar "em todas" começa com a 1; marcar a 3 reinicia com a lista nova
+vp move 1234 208 click
+sleep 3
+check "turning every workspace off keeps it to workspace 1" sh -c "grep -qx 'exec autotiling -w 1' '$ours' && [ \$(pgrep -u $(id -u) -f '^autotiling' | wc -l) = 1 ]"
+shot 10-listed
+# A única marcada não se desmarca: a lista vazia valeria em todas, o contrário do pedido
+vp move 216 241 click
+sleep 3
+check "the only ticked workspace cannot be unticked" grep -qx 'exec autotiling -w 1' "$ours"
+vp move 300 241 click
+sleep 3
+check "ticking workspace 3 restarts with both" sh -c "grep -qx 'exec autotiling -w 1 3' '$ours' && [ \$(pgrep -u $(id -u) -f '^autotiling' | wc -l) = 1 ]"
 vp move 1220 166 click
 vp move 1218 216 click
 sleep 3

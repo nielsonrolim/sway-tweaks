@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-06 10:53+0000\n"
+"POT-Creation-Date: 2026-12-23 12:06-0300\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
@@ -19,12 +19,26 @@ msgstr "Error interno"
 msgid "Invalid value"
 msgstr "Valor no válido"
 
-msgid "Restore: remove this setting from Sway Tweaks"
-msgstr "Restaurar: quitar este ajuste de Sway Tweaks"
+msgid "Sway Tweaks"
+msgstr "Sway Tweaks"
 
-msgid "Set again in {file}, line {line}, which wins over this setting"
-msgstr ""
-"Definido de nuevo en {file}, línea {line}, que prevalece sobre este ajuste"
+msgid "Some changes apply after Sway reloads its config."
+msgstr "Algunos cambios se aplican cuando Sway recarga su configuración."
+
+msgid "Reload Sway"
+msgstr "Recargar Sway"
+
+msgid "Windows and borders"
+msgstr "Ventanas y bordes"
+
+msgid "Gaps"
+msgstr "Espacios"
+
+msgid "Focus and mouse"
+msgstr "Foco y ratón"
+
+msgid "Workspaces and layout"
+msgstr "Áreas de trabajo y disposición"
 
 msgid "No border"
 msgstr "Sin borde"
@@ -108,24 +122,6 @@ msgstr "Las demás ventanas"
 msgid "Urgent window"
 msgstr "Ventana urgente"
 
-msgid "Gaps between windows"
-msgstr "Espacio entre las ventanas"
-
-msgid "Gaps at the screen edges"
-msgstr "Espacio en los extremos de la pantalla"
-
-msgid "Gaps with a single window"
-msgstr "Espacio con una sola ventana"
-
-msgid "Keep the gaps"
-msgstr "Mantener los espacios"
-
-msgid "No gaps"
-msgstr "Sin espacios"
-
-msgid "Only the outer gaps"
-msgstr "Solo los espacios exteriores"
-
 msgid "Focus follows the mouse"
 msgstr "El foco sigue al ratón"
 
@@ -174,66 +170,23 @@ msgstr "El botón derecho mueve"
 msgid "Key to move and resize windows with the mouse"
 msgstr "Tecla para mover y redimensionar ventanas con el ratón"
 
-msgid "Layout of new workspaces"
-msgstr "Disposición de las áreas de trabajo nuevas"
+msgid "Gaps between windows"
+msgstr "Espacio entre las ventanas"
 
-msgid "Side by side"
-msgstr "En mosaico"
+msgid "Gaps at the screen edges"
+msgstr "Espacio en los extremos de la pantalla"
 
-msgid "Stacked"
-msgstr "Apiladas"
+msgid "Gaps with a single window"
+msgstr "Espacio con una sola ventana"
 
-msgid "Tabbed"
-msgstr "En pestañas"
+msgid "Keep the gaps"
+msgstr "Mantener los espacios"
 
-msgid "Switching to the current workspace goes back to the previous one"
-msgstr "Ir al área de trabajo actual vuelve a la anterior"
+msgid "No gaps"
+msgstr "Sin espacios"
 
-msgid "Automatic tiling"
-msgstr "Organización automática"
-
-msgid "None (install the {package} package)"
-msgstr "Ninguna (instale el paquete {package})"
-
-msgid "Spiral"
-msgstr "Espiral"
-
-msgid ""
-"Your own Sway config already starts autotiling; Sway Tweaks leaves it alone."
-msgstr "Su configuración de Sway ya inicia autotiling; Sway Tweaks no lo toca."
-
-msgid "Windows that open floating (by app ID)"
-msgstr "Ventanas que se abren flotando (por ID de la aplicación)"
-
-msgid "Add"
-msgstr "Añadir"
-
-msgid "The app ID of an open window: swaymsg -t get_tree, \"app_id\""
-msgstr ""
-"El ID de la aplicación de una ventana abierta: swaymsg -t get_tree, "
-"\"app_id\""
-
-msgid "An app ID has only letters, digits, '.', '-' and '_'."
-msgstr "Un ID de aplicación solo tiene letras, números, '.', '-' y '_'."
-
-msgid "Remove"
-msgstr "Quitar"
-
-msgid "Remove the rule for {app_id}?"
-msgstr "¿Quitar la regla de {app_id}?"
-
-msgid ""
-"Sway can only forget a rule by reloading its config: the bar and the "
-"programs started with exec_always restart."
-msgstr ""
-"Sway solo olvida una regla recargando su configuración: la barra y los "
-"programas iniciados con exec_always se reinician."
-
-msgid "Cancel"
-msgstr "Cancelar"
-
-msgid "Remove and reload"
-msgstr "Quitar y recargar"
+msgid "Only the outer gaps"
+msgstr "Solo los espacios exteriores"
 
 msgid "Add the line and reload Sway"
 msgstr "Añadir la línea y recargar Sway"
@@ -269,23 +222,73 @@ msgstr ""
 "Sway aún no lee estos ajustes. Sway Tweaks puede añadir esta línea al final "
 "de {config}:"
 
-msgid "Sway Tweaks"
-msgstr "Sway Tweaks"
+msgid "Restore: remove this setting from Sway Tweaks"
+msgstr "Restaurar: quitar este ajuste de Sway Tweaks"
 
-msgid "Some changes apply after Sway reloads its config."
-msgstr "Algunos cambios se aplican cuando Sway recarga su configuración."
+msgid "Set again in {file}, line {line}, which wins over this setting"
+msgstr ""
+"Definido de nuevo en {file}, línea {line}, que prevalece sobre este ajuste"
 
-msgid "Reload Sway"
-msgstr "Recargar Sway"
+msgid "Layout of new workspaces"
+msgstr "Disposición de las áreas de trabajo nuevas"
 
-msgid "Windows and borders"
-msgstr "Ventanas y bordes"
+msgid "Side by side"
+msgstr "En mosaico"
 
-msgid "Gaps"
-msgstr "Espacios"
+msgid "Stacked"
+msgstr "Apiladas"
 
-msgid "Focus and mouse"
-msgstr "Foco y ratón"
+msgid "Tabbed"
+msgstr "En pestañas"
 
-msgid "Workspaces and layout"
-msgstr "Áreas de trabajo y disposición"
+msgid "Switching to the current workspace goes back to the previous one"
+msgstr "Ir al área de trabajo actual vuelve a la anterior"
+
+msgid "Automatic tiling"
+msgstr "Organización automática"
+
+msgid "None (install the {package} package)"
+msgstr "Ninguna (instale el paquete {package})"
+
+msgid "Spiral"
+msgstr "Espiral"
+
+msgid ""
+"Your own Sway config already starts autotiling; Sway Tweaks leaves it alone."
+msgstr "Su configuración de Sway ya inicia autotiling; Sway Tweaks no lo toca."
+
+msgid "In every workspace"
+msgstr "En todas las áreas de trabajo"
+
+msgid "Windows that open floating (by app ID)"
+msgstr "Ventanas que se abren flotando (por ID de la aplicación)"
+
+msgid "Add"
+msgstr "Añadir"
+
+msgid "The app ID of an open window: swaymsg -t get_tree, \"app_id\""
+msgstr ""
+"El ID de la aplicación de una ventana abierta: swaymsg -t get_tree, "
+"\"app_id\""
+
+msgid "An app ID has only letters, digits, '.', '-' and '_'."
+msgstr "Un ID de aplicación solo tiene letras, números, '.', '-' y '_'."
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Remove the rule for {app_id}?"
+msgstr "¿Quitar la regla de {app_id}?"
+
+msgid ""
+"Sway can only forget a rule by reloading its config: the bar and the "
+"programs started with exec_always restart."
+msgstr ""
+"Sway solo olvida una regla recargando su configuración: la barra y los "
+"programas iniciados con exec_always se reinician."
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Remove and reload"
+msgstr "Quitar y recargar"

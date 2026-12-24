@@ -118,6 +118,25 @@ pub fn ours_has_exec(directives: &[Directive], ours: &Path) -> bool {
     directives.iter().any(|d| same_file(&d.file, ours) && exec_command(&d.words).is_some_and(starts_autotiling))
 }
 
+/// As áreas de trabalho do `-w` (ou `--workspaces`) do `exec` que o nosso arquivo tem; vazio: todas.
+pub fn exec_workspaces(directives: &[Directive], ours: &Path) -> Vec<u32> {
+    let command = directives
+        .iter()
+        .filter(|d| same_file(&d.file, ours))
+        .filter_map(|d| exec_command(&d.words))
+        .find(|command| starts_autotiling(command));
+    let Some(command) = command else { return Vec::new() };
+    let mut numbers: Vec<u32> = command
+        .iter()
+        .skip_while(|w| *w != "-w" && *w != "--workspaces")
+        .skip(1)
+        .map_while(|w| w.parse().ok())
+        .collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    numbers
+}
+
 /// Os processos de um autotiling desta sessão: do mesmo usuário e com o mesmo `SWAYSOCK`, lidos de `proc`
 /// (o `/proc`, à parte para os testes).
 pub fn running(proc: &Path, swaysock: &str) -> Vec<u32> {
@@ -177,6 +196,9 @@ pub struct State {
     pub ours_has_exec: bool,
     /// Os autotiling desta sessão em execução agora.
     pub running: Vec<u32>,
+    /// As áreas de trabalho em que a organização vale agora (a chave do Swaydesk, ou o `-w` do nosso `exec`);
+    /// vazio: todas.
+    pub workspaces: Vec<u32>,
 }
 
 /// Um passo que quem chama executa.
@@ -205,8 +227,12 @@ pub struct Plan {
     pub warning: Option<Warning>,
 }
 
-/// O que fazer para a escolha `choice` no estado `state`.
-pub fn plan(state: &State, choice: Choice) -> Plan {
+/// O que fazer para a escolha `choice`, nas áreas `workspaces` (vazio: todas), no estado `state`.
+pub fn plan(state: &State, choice: Choice, workspaces: &[u32]) -> Plan {
+    let mut wanted = workspaces.to_vec();
+    wanted.sort_unstable();
+    wanted.dedup();
+    let list = |separator: &str| wanted.iter().map(u32::to_string).collect::<Vec<_>>().join(separator);
     let none = |steps| Plan { steps, exec_line: None, warning: None };
     match &state.setup {
         Setup::Swaydesk { script } => {
@@ -215,7 +241,12 @@ pub fn plan(state: &State, choice: Choice) -> Plan {
             let mut steps: Vec<Step> = if state.ours_has_exec { state.running.iter().map(|&pid| Step::Kill(pid)).collect() } else { vec![] };
             // O irmão do script: o `sway-desktop-config` da mesma pasta, o que o próprio script lê
             let program = script.with_file_name("sway-desktop-config").display().to_string();
-            steps.push(Step::Run { program, args: vec!["set".into(), "auto_tiling".into(), choice.config_value().into()] });
+            steps.push(Step::Run { program: program.clone(), args: vec!["set".into(), "auto_tiling".into(), choice.config_value().into()] });
+            // Só quando a lista muda: um Swaydesk sem a chave recusa o `set` dela
+            if wanted != state.workspaces {
+                let value = if wanted.is_empty() { "all".into() } else { list(",") };
+                steps.push(Step::Run { program, args: vec!["set".into(), "auto_tiling_workspaces".into(), value] });
+            }
             // Roda o script de novo, sem recarregar o config inteiro. Sem o `sway-after-env` que o config põe na frente:
             // no meio da sessão o ambiente já chegou ao systemd, e não deve voltar para o comando
             // (o `swaymsg exec` já roda com o SWAYSOCK)
@@ -227,8 +258,14 @@ pub fn plan(state: &State, choice: Choice) -> Plan {
         Setup::Own if state.user_runs_own => Plan { warning: Some(Warning::UserRunsOwn), ..none(vec![]) },
         Setup::Own => match choice {
             Choice::Spiral => {
-                let steps = if state.running.is_empty() { vec![Step::Swaymsg("exec autotiling".into())] } else { vec![] };
-                Plan { exec_line: Some("exec autotiling".into()), ..none(steps) }
+                let line = if wanted.is_empty() { "exec autotiling".to_string() } else { format!("exec autotiling -w {}", list(" ")) };
+                // O que o nosso exec iniciou com outra lista sai, e entra um com a nova
+                let restart = state.ours_has_exec && wanted != state.workspaces;
+                let mut steps: Vec<Step> = if restart { state.running.iter().map(|&pid| Step::Kill(pid)).collect() } else { vec![] };
+                if restart || state.running.is_empty() {
+                    steps.push(Step::Swaymsg(line.clone()));
+                }
+                Plan { exec_line: Some(line), ..none(steps) }
             }
             // Com o nosso exec no arquivo, os autotiling da sessão são tratados como dele (um aberto à mão também
             // para); sem o exec nosso, nada é parado
@@ -273,7 +310,7 @@ mod tests {
     }
 
     fn state(setup: Setup, user_runs_own: bool, ours_has_exec: bool, running: Vec<u32>) -> State {
-        State { setup, user_runs_own, ours_has_exec, running }
+        State { setup, user_runs_own, ours_has_exec, running, workspaces: vec![] }
     }
 
     fn swaydesk(script: &str) -> Setup {
@@ -391,7 +428,7 @@ mod tests {
             ("/home/u/.local/bin/sway-autotiling", "/home/u/.local/bin/sway-desktop-config"),
         ] {
             for choice in [Choice::Spiral, Choice::None] {
-                let plan = plan(&state(swaydesk(script), false, false, vec![]), choice);
+                let plan = plan(&state(swaydesk(script), false, false, vec![]), choice, &[]);
                 assert_eq!(
                     plan.steps,
                     vec![
@@ -406,24 +443,24 @@ mod tests {
 
     #[test]
     fn a_script_path_with_spaces_is_quoted_for_swaymsg() {
-        let plan = plan(&state(swaydesk("/home/a b/bin/sway-autotiling"), false, false, vec![]), Choice::Spiral);
+        let plan = plan(&state(swaydesk("/home/a b/bin/sway-autotiling"), false, false, vec![]), Choice::Spiral, &[]);
         assert_eq!(plan.steps[1], Step::Swaymsg("exec \"/home/a b/bin/sway-autotiling\" apply".into()));
     }
 
     #[test]
     fn with_swaydesk_an_autotiling_our_old_exec_started_is_stopped_first() {
         // Sway puro com o nosso exec, e o Swaydesk instalado depois: o sway-autotiling não para o que não é dele
-        let plan = plan(&state(swaydesk(PACKAGE), false, true, vec![42]), Choice::None);
+        let plan = plan(&state(swaydesk(PACKAGE), false, true, vec![42]), Choice::None, &[]);
         assert_eq!(plan.steps[0], Step::Kill(42));
         assert_eq!(plan.steps.len(), 3);
         // Sem o exec nosso, o que está rodando fica com quem o iniciou
-        let other = super::plan(&state(swaydesk(PACKAGE), false, false, vec![42]), Choice::None);
+        let other = super::plan(&state(swaydesk(PACKAGE), false, false, vec![42]), Choice::None, &[]);
         assert!(!other.steps.contains(&Step::Kill(42)));
     }
 
     #[test]
     fn without_swaydesk_spiral_writes_the_exec_and_starts_it_once() {
-        let plan_of = |running| plan(&state(Setup::Own, false, false, running), Choice::Spiral);
+        let plan_of = |running| plan(&state(Setup::Own, false, false, running), Choice::Spiral, &[]);
         let started = plan_of(vec![]);
         assert_eq!(started.exec_line.as_deref(), Some("exec autotiling"));
         assert_eq!(started.steps, vec![Step::Swaymsg("exec autotiling".into())]);
@@ -436,18 +473,68 @@ mod tests {
     #[test]
     fn without_swaydesk_none_stops_only_what_we_started() {
         // O nosso arquivo tinha o exec: o processo é nosso e para
-        let ours = plan(&state(Setup::Own, false, true, vec![42, 43]), Choice::None);
+        let ours = plan(&state(Setup::Own, false, true, vec![42, 43]), Choice::None, &[]);
         assert_eq!((ours.exec_line, ours.steps), (None, vec![Step::Kill(42), Step::Kill(43)]));
         // Sem o exec nosso, um autotiling aberto à mão num terminal fica como está
-        let by_hand = plan(&state(Setup::Own, false, false, vec![42]), Choice::None);
+        let by_hand = plan(&state(Setup::Own, false, false, vec![42]), Choice::None, &[]);
         assert_eq!((by_hand.exec_line, by_hand.steps), (None, vec![]));
     }
 
     #[test]
     fn the_users_own_autotiling_is_never_started_stopped_or_duplicated() {
         for choice in [Choice::Spiral, Choice::None] {
-            let plan = plan(&state(Setup::Own, true, false, vec![42]), choice);
+            let plan = plan(&state(Setup::Own, true, false, vec![42]), choice, &[]);
             assert_eq!((plan.steps, plan.exec_line, plan.warning), (vec![], None, Some(Warning::UserRunsOwn)));
         }
+    }
+
+    #[test]
+    fn the_workspaces_of_our_exec_are_read_back() {
+        let ours = Path::new("/c/40-sway-tweaks.conf");
+        let of = |line: &str| exec_workspaces(&[directive("/c/40-sway-tweaks.conf", 5, line)], ours);
+        assert_eq!(of("exec autotiling -w 1 3"), vec![1, 3]);
+        assert_eq!(of("exec autotiling --workspaces 2 --limit 2"), vec![2]);
+        assert_eq!(of("exec autotiling"), Vec::<u32>::new());
+        assert_eq!(exec_workspaces(&[directive("/home/u/config", 5, "exec autotiling -w 4")], ours), Vec::<u32>::new());
+    }
+
+    fn set(program: &str, key: &str, value: &str) -> Step {
+        Step::Run { program: program.into(), args: vec!["set".into(), key.into(), value.into()] }
+    }
+
+    #[test]
+    fn with_swaydesk_a_changed_list_is_written_before_the_script_runs() {
+        let config = "/usr/libexec/swaydesk/sway-desktop-config";
+        let chosen = plan(&state(swaydesk(PACKAGE), false, false, vec![]), Choice::Spiral, &[3, 1]);
+        assert_eq!(
+            chosen.steps,
+            vec![
+                set(config, "auto_tiling", "spiral"),
+                set(config, "auto_tiling_workspaces", "1,3"),
+                Step::Swaymsg(format!("exec {PACKAGE} apply")),
+            ]
+        );
+        let mut had = state(swaydesk(PACKAGE), false, false, vec![]);
+        had.workspaces = vec![2];
+        assert_eq!(plan(&had, Choice::Spiral, &[]).steps[1], set(config, "auto_tiling_workspaces", "all"));
+        // A mesma lista (e um Swaydesk sem a chave, com todas): o `set` dela não é chamado
+        assert_eq!(plan(&had, Choice::Spiral, &[2]).steps.len(), 2);
+    }
+
+    #[test]
+    fn without_swaydesk_the_list_goes_in_the_exec_and_a_change_restarts_ours() {
+        let new = plan(&state(Setup::Own, false, false, vec![]), Choice::Spiral, &[3, 1, 3]);
+        assert_eq!(new.exec_line.as_deref(), Some("exec autotiling -w 1 3"));
+        assert_eq!(new.steps, vec![Step::Swaymsg("exec autotiling -w 1 3".into())]);
+
+        let mut running = state(Setup::Own, false, true, vec![42]);
+        running.workspaces = vec![1, 3];
+        assert_eq!(plan(&running, Choice::Spiral, &[1, 3]).steps, vec![]);
+        let changed = plan(&running, Choice::Spiral, &[]);
+        assert_eq!(changed.exec_line.as_deref(), Some("exec autotiling"));
+        assert_eq!(changed.steps, vec![Step::Kill(42), Step::Swaymsg("exec autotiling".into())]);
+        // O que não é nosso (sem o exec) não é reiniciado
+        let other = plan(&state(Setup::Own, false, false, vec![42]), Choice::Spiral, &[2]);
+        assert_eq!(other.steps, vec![]);
     }
 }

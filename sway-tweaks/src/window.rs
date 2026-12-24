@@ -82,6 +82,8 @@ struct Auto {
     state: autotiling::State,
     current: Choice,
     error: Option<String>,
+    /// A lista de áreas de trabalho pode ser gravada (um Swaydesk de antes da chave não a conhece).
+    workspaces_supported: bool,
 }
 
 /// O que o app sabe do config em uso: lido numa thread ([`snapshot`]) e trocado inteiro na volta.
@@ -129,15 +131,25 @@ fn snapshot(paths: &Paths) -> State {
     let (main, given_with_c) = config_in_use(paths);
     let directives = main.as_deref().and_then(|m| reader::read(m).ok()).unwrap_or_default();
     let tweaks = Tweaks::parse(&std::fs::read_to_string(&paths.ours).unwrap_or_default());
-    let auto_state = autotiling::State {
+    let mut auto_state = autotiling::State {
         setup: autotiling::setup(&directives),
         user_runs_own: autotiling::user_runs_own(&directives, &paths.ours),
         ours_has_exec: autotiling::ours_has_exec(&directives, &paths.ours),
         running: running_now(),
+        workspaces: autotiling::exec_workspaces(&directives, &paths.ours),
     };
+    let mut workspaces_supported = true;
     let (current, error) = match &auto_state.setup {
         autotiling::Setup::Swaydesk { script } => {
             let program = script.with_file_name("sway-desktop-config");
+            // A lista do Swaydesk é a do config.toml, não a de um exec nosso de antes dele
+            let listed = std::process::Command::new(&program).args(["get", "auto_tiling_workspaces"]).output();
+            workspaces_supported = listed.as_ref().is_ok_and(|o| o.status.success());
+            auto_state.workspaces = listed
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().filter_map(|n| n.parse().ok()).collect())
+                .unwrap_or_default();
             match std::process::Command::new(&program).args(["get", "auto_tiling"]).output() {
                 Ok(o) if o.status.success() => (Choice::from_config_value(&String::from_utf8_lossy(&o.stdout)), None),
                 Ok(o) => (Choice::None, Some(format!("{}: {}", program.display(), String::from_utf8_lossy(&o.stderr).trim()))),
@@ -156,7 +168,7 @@ fn snapshot(paths: &Paths) -> State {
         given_with_c,
         directives,
         tweaks,
-        auto: Auto { state: auto_state, current, error },
+        auto: Auto { state: auto_state, current, error, workspaces_supported },
     }
 }
 
@@ -174,9 +186,10 @@ impl State {
             follows_theme: false,
             conflicts: Vec::new(),
             auto: Auto {
-                state: autotiling::State { setup: autotiling::Setup::Own, user_runs_own: false, ours_has_exec: false, running: Vec::new() },
+                state: autotiling::State { setup: autotiling::Setup::Own, user_runs_own: false, ours_has_exec: false, running: Vec::new(), workspaces: Vec::new() },
                 current: Choice::None,
                 error: None,
+                workspaces_supported: false,
             },
         }
     }

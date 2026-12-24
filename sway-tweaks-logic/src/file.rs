@@ -125,7 +125,16 @@ impl Tweaks {
 
 fn known_exec(line: &str) -> bool {
     matches!(line.split_whitespace().collect::<Vec<_>>().as_slice(),
-             ["exec", tool] if crate::autotiling::TOOLS.iter().any(|t| t.binary == *tool))
+             ["exec", tool, rest @ ..] if crate::autotiling::TOOLS.iter().any(|t| t.binary == *tool) && workspace_option(rest))
+}
+
+/// Nada, ou `-w` seguido só de números de áreas de trabalho.
+fn workspace_option(rest: &[&str]) -> bool {
+    match rest {
+        [] => true,
+        ["-w", numbers @ ..] => !numbers.is_empty() && numbers.iter().all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())),
+        _ => false,
+    }
 }
 
 /// O começo da linha de cada ajuste.
@@ -328,6 +337,11 @@ mod tests {
         assert_eq!(Tweaks::parse(&t.render()), t);
         t.set_exec(None).unwrap();
         assert_eq!(t.exec(), None);
+        t.set_exec(Some("exec autotiling -w 1 3")).unwrap();
+        assert_eq!(Tweaks::parse(&t.render()), t);
+        for bad in ["exec autotiling -w", "exec autotiling -w x", "exec autotiling -w 1; reboot", "exec autotiling --limit 2"] {
+            assert!(t.set_exec(Some(bad)).is_err(), "{bad}");
+        }
     }
 
     #[test]
