@@ -135,9 +135,9 @@ fn new_shortcut(app: &Rc<Tweaker>, page: &gtk4::Box) {
         if reading.replace(true) {
             return;
         }
-        let (keys, chosen, what, command, reading) = (keys.clone(), chosen.clone(), what.clone(), command.clone(), reading.clone());
+        let (keys, chosen, what, command, reading) = (keys.clone(), chosen.clone(), what.clone(), command.clone(), Reading(reading.clone()));
         with_fresh_config(&app, move |app| {
-            reading.set(false);
+            drop(reading);
             let variable = shortcuts::config_variable(&app.state.borrow().directives, &text);
             if let Some(name) = variable {
                 let why = tr("Sway would put its own {name} in this command. Use another name, or a script.");
@@ -302,46 +302,25 @@ fn ask_and_add(app: &Rc<Tweaker>, combo: Combo, command: String, done: impl Fn()
 }
 
 fn add_shortcut(app: &Rc<Tweaker>, combo: Combo, command: String) {
-    change_shortcuts(app, move |tweaks, _| {
+    app.edit(move |tweaks, _| {
         let plan = shortcuts::add(&combo, &command);
         tweaks.add_shortcut(combo, &command).map(|()| plan)
     });
 }
 
 fn remove_shortcut(app: &Rc<Tweaker>, combo: Combo) {
-    change_shortcuts(app, move |tweaks, state| {
+    app.edit(move |tweaks, state| {
         let command = tweaks.shortcuts().find(|(c, _)| **c == combo).map(|(_, c)| c.to_string()).unwrap_or_default();
         tweaks.remove_shortcut(&combo);
         Ok(shortcuts::remove(&combo, &command, used_by(state, &combo).is_some()))
     });
 }
 
-/// Parte do estado de quando começa: um trabalho em curso termina antes.
-fn change_shortcuts(app: &Rc<Tweaker>, edit: impl FnOnce(&mut Tweaks, &State) -> Result<apply::Apply, String> + 'static) {
-    if app.busy.get() {
-        app.when_free(None, move |app| change_shortcuts(app, edit));
-        return;
+/// A leitura em curso. Acaba também quando a thread falha e a resposta é descartada sem rodar: o Adicionar volta.
+struct Reading(Rc<Cell<bool>>);
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        self.0.set(false);
     }
-    let (tweaks, plan, ours) = {
-        let state = app.state.borrow();
-        let mut tweaks = state.tweaks.clone();
-        let plan = edit(&mut tweaks, &state);
-        (tweaks, plan, state.paths.ours.clone())
-    };
-    let plan = match plan {
-        Ok(plan) => plan,
-        Err(value) => {
-            app.show_errors(&[format!("{}: {value}", tr("Invalid value"))]);
-            return;
-        }
-    };
-    app.in_background(
-        move || save_and_apply(&ours, &tweaks, &plan.commands),
-        move |app, errors| {
-            if plan.reload && errors.is_empty() {
-                app.reload_bar.set_reveal_child(true);
-            }
-            app.show_errors(&errors);
-        },
-    );
 }

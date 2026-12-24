@@ -146,9 +146,7 @@ impl Tweaks {
     pub fn render(&self) -> String {
         let mut text = String::from(HEADER);
         for (key, value) in self.values.iter().filter(|(key, _)| !matches!(key, Key::WindowOpacity | Key::Bar(_))) {
-            text.push_str(&directive(*key));
-            text.push(' ');
-            text.push_str(value);
+            text.push_str(&line(*key, value));
             text.push('\n');
         }
         for app_id in &self.float_rules {
@@ -218,7 +216,9 @@ impl Tweaks {
                     if key == Key::GapsOuter && !words[1].eq_ignore_ascii_case("outer") {
                         continue;
                     }
-                    let _ = tweaks.set(key, &words[skip..].join(" "));
+                    let value = words[skip..].join(" ");
+                    let list = matches!(key, Key::Input(input) if input.is_list());
+                    let _ = tweaks.set(key, if list { value.trim_matches('"') } else { &value });
                 }
                 None => {}
             }
@@ -238,6 +238,14 @@ fn workspace_option(rest: &[&str]) -> bool {
         [] => true,
         ["-w", numbers @ ..] => !numbers.is_empty() && numbers.iter().all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())),
         _ => false,
+    }
+}
+
+/// A linha de um ajuste, no arquivo e no `swaymsg`.
+pub(crate) fn line(key: Key, value: &str) -> String {
+    match key {
+        Key::Input(input) if input.is_list() => format!("{} \"{value}\"", input.directive()),
+        _ => format!("{} {value}", directive(key)),
     }
 }
 

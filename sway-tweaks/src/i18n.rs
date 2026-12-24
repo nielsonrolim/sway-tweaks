@@ -6,6 +6,8 @@ pub const DOMAIN: &str = "sway-tweaks";
 
 thread_local! {
     static CATALOG: RefCell<Option<gettext::Catalog>> = const { RefCell::new(None) };
+    /// O do xkeyboard-config, com os nomes dos layouts do teclado.
+    static LAYOUTS: RefCell<Option<gettext::Catalog>> = const { RefCell::new(None) };
 }
 
 /// As línguas pedidas, na ordem do gettext: LANGUAGE (lista), LC_ALL, LC_MESSAGES, LANG; `pt_BR.UTF-8` vira
@@ -36,13 +38,22 @@ pub fn languages(var: impl Fn(&str) -> Option<String>) -> Vec<String> {
     out
 }
 
+fn catalog(dir: &str, domain: &str) -> Option<gettext::Catalog> {
+    languages(|name| std::env::var(name).ok()).into_iter().find_map(|lang| {
+        let file = std::fs::File::open(format!("{dir}/{lang}/LC_MESSAGES/{domain}.mo")).ok()?;
+        gettext::Catalog::parse(file).ok()
+    })
+}
+
+/// O nome de um layout na língua da sessão.
+pub fn layout_name(name: &str) -> String {
+    LAYOUTS.with(|c| c.borrow().as_ref().map_or_else(|| name.to_string(), |cat| cat.gettext(name).to_string()))
+}
+
 pub fn init() {
     let dir = std::env::var("SWAY_TWEAKS_LOCALEDIR").unwrap_or_else(|_| "/usr/share/locale".into());
-    let catalog = languages(|name| std::env::var(name).ok()).into_iter().find_map(|lang| {
-        let file = std::fs::File::open(format!("{dir}/{lang}/LC_MESSAGES/{DOMAIN}.mo")).ok()?;
-        gettext::Catalog::parse(file).ok()
-    });
-    CATALOG.with(|c| *c.borrow_mut() = catalog);
+    CATALOG.with(|c| *c.borrow_mut() = catalog(&dir, DOMAIN));
+    LAYOUTS.with(|c| *c.borrow_mut() = catalog("/usr/share/locale", "xkeyboard-config"));
 }
 
 pub fn tr(msgid: &str) -> String {

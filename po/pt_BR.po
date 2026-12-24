@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-24 01:20-0300\n"
+"POT-Creation-Date: 2026-12-24 02:48-0300\n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -39,6 +39,9 @@ msgstr "Foco e mouse"
 
 msgid "Workspaces and layout"
 msgstr "Áreas de trabalho e layout"
+
+msgid "Keyboard"
+msgstr "Teclado"
 
 msgid "Mouse and touchpad"
 msgstr "Mouse e touchpad"
@@ -254,6 +257,12 @@ msgstr "Sempre a mesma"
 msgid "Left and right together are the middle button"
 msgstr "Esquerdo e direito juntos são o botão do meio"
 
+msgid "Natural scrolling: the page follows the fingers"
+msgstr "Rolagem natural: a página acompanha os dedos"
+
+msgid "Swap the left and right buttons"
+msgstr "Trocar os botões esquerdo e direito"
+
 msgid "Touchpad"
 msgstr "Touchpad"
 
@@ -299,6 +308,12 @@ msgstr "O touchpad continua ligado"
 msgid "The touchpad turns off"
 msgstr "O touchpad desliga"
 
+msgid "Tap to click"
+msgstr "Tocar para clicar"
+
+msgid "Turn off while typing"
+msgstr "Desligar enquanto se digita"
+
 msgid "Pointer"
 msgstr "Cursor"
 
@@ -308,8 +323,65 @@ msgstr "Esconder o cursor ao digitar"
 msgid "Scrolling speed"
 msgstr "Velocidade da rolagem"
 
+msgid "Pointer speed (-1 to 1)"
+msgstr "Velocidade do ponteiro (-1 a 1)"
+
 msgid "Hide the still pointer after (seconds, 0 is never)"
 msgstr "Esconder o cursor parado depois de (segundos, 0 é nunca)"
+
+msgid "Layout"
+msgstr "Layout"
+
+msgid "Second layout"
+msgstr "Segundo layout"
+
+msgid "Switch between the two with"
+msgstr "Alternar entre os dois com"
+
+msgid "No key"
+msgstr "Nenhuma tecla"
+
+msgid "Alt+Shift"
+msgstr "Alt+Shift"
+
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Shift"
+
+msgid "Caps Lock"
+msgstr "Caps Lock"
+
+msgid "A held key repeats after (milliseconds)"
+msgstr "Uma tecla segurada repete depois de (milissegundos)"
+
+msgid "Repeats per second"
+msgstr "Repetições por segundo"
+
+msgid "The Caps Lock key is"
+msgstr "A tecla Caps Lock é"
+
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgid "Esc"
+msgstr "Esc"
+
+msgid "Compose key, to type characters like ñ or €"
+msgstr "Tecla Compose, para digitar caracteres como ñ ou €"
+
+msgid "Right Alt"
+msgstr "Alt direito"
+
+msgid "Right Ctrl"
+msgstr "Ctrl direito"
+
+msgid "Right Super"
+msgstr "Super direito"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Set in Swaydesk's Settings, under Keyboard"
+msgstr "Definido nas Configurações do Swaydesk, em Teclado"
 
 msgid "Set again in {file}, line {line}, which wins over this setting"
 msgstr ""

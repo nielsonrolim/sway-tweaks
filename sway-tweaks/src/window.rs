@@ -1,4 +1,4 @@
-//! A janela: sete páginas de ajustes (uma por arquivo, em `window/`), cada controle ligado a uma chave do `model`.
+//! A janela: oito páginas de ajustes (uma por arquivo, em `window/`), cada controle ligado a uma chave do `model`.
 //!
 //! Cada mudança grava o `40-sway-tweaks.conf` (conferido pelo Sway antes) e aplica na hora pelo `swaymsg`;
 //! o que só vale depois de recarregar o Sway mostra uma faixa com o botão de recarregar. Tudo o que espera
@@ -28,6 +28,7 @@ mod focus;
 mod gaps;
 mod include;
 mod input;
+mod keyboard;
 mod keys;
 mod opacity;
 mod swaybar;
@@ -39,6 +40,7 @@ use focus::page_focus;
 use gaps::page_gaps;
 use include::include_bar;
 use input::page_input;
+use keyboard::page_keyboard;
 use keys::page_keys;
 use swaybar::page_bar;
 use widgets::*;
@@ -65,8 +67,10 @@ fn sway_default(key: Key) -> &'static str {
         Key::WindowOpacity => "100",
         Key::FloatRule | Key::OpaqueRule => "",
         Key::Input(Input::MouseScrollFactor | Input::TouchpadScrollFactor) => "1",
-        Key::Input(Input::HideCursor) => "0",
+        Key::Input(Input::MouseSpeed | Input::TouchpadSpeed | Input::HideCursor) => "0",
         Key::Input(Input::HideCursorTyping) => "disable",
+        Key::Input(Input::RepeatDelay) => "600",
+        Key::Input(Input::RepeatRate) => "25",
         // O padrão do dispositivo: não há um valor para mostrar nem para voltar sem recarregar
         Key::Input(_) => "",
         Key::Bar(bar) => bar.default_value(),
@@ -426,6 +430,36 @@ impl Tweaker {
         );
     }
 
+    /// Uma mudança que não cabe numa chave só. Parte do estado de quando começa: um trabalho em curso termina antes.
+    fn edit(self: &Rc<Self>, edit: impl FnOnce(&mut Tweaks, &State) -> Result<apply::Apply, String> + 'static) {
+        if self.busy.get() {
+            self.when_free(None, move |app| app.edit(edit));
+            return;
+        }
+        let (tweaks, plan, ours) = {
+            let state = self.state.borrow();
+            let mut tweaks = state.tweaks.clone();
+            let plan = edit(&mut tweaks, &state);
+            (tweaks, plan, state.paths.ours.clone())
+        };
+        let plan = match plan {
+            Ok(plan) => plan,
+            Err(value) => {
+                self.show_errors(&[format!("{}: {value}", tr("Invalid value"))]);
+                return;
+            }
+        };
+        self.in_background(
+            move || save_and_apply(&ours, &tweaks, &plan.commands),
+            move |app, errors| {
+                if plan.reload && errors.is_empty() {
+                    app.reload_bar.set_reveal_child(true);
+                }
+                app.show_errors(&errors);
+            },
+        );
+    }
+
     fn reload(self: &Rc<Self>) {
         if self.busy.get() {
             self.when_free(None, |app| app.reload());
@@ -502,11 +536,12 @@ pub fn open(application: &gtk4::Application) -> Rc<Tweaker> {
 
     let stack = gtk4::Stack::new();
     stack.set_hexpand(true);
-    let pages: [(&str, String, gtk4::Box); 7] = [
+    let pages: [(&str, String, gtk4::Box); 8] = [
         ("borders", tr("Windows and borders"), page_borders(&app)),
         ("gaps", tr("Gaps"), page_gaps(&app)),
         ("focus", tr("Focus and mouse"), page_focus(&app)),
         ("workspaces", tr("Workspaces and layout"), page_workspaces(&app)),
+        ("keyboard", tr("Keyboard"), page_keyboard(&app)),
         ("input", tr("Mouse and touchpad"), page_input(&app)),
         ("keys", tr("Shortcuts"), page_keys(&app)),
         ("bar", tr("Bar"), page_bar(&app)),

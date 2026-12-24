@@ -1,7 +1,7 @@
 //! Os ajustes de entrada: mouse, touchpad e o cursor parado (`input type:… <chave>` e `seat * hide_cursor`).
 //!
-//! A Central do Swaydesk grava outras chaves (layout, aceleração, rolagem natural…) no `80-input.conf`; nenhuma
-//! destas é dela. No Sway, a última linha lida vence: um `input *` depois do nosso arquivo troca também o que está
+//! A Central do Swaydesk grava algumas chaves (layout, aceleração, rolagem natural…) no `80-input.conf`: o app só mostra
+//! os controles delas quando ela não está instalada. No Sway, a última linha lida vence: um `input *` depois do nosso arquivo troca também o que está
 //! em `type:pointer` e `type:touchpad`. Um bloco de um dispositivo só (`input 1:2:Nome`) fica de fora: o config não
 //! diz de que tipo ele é.
 
@@ -20,9 +20,22 @@ pub enum Input {
     /// Esconder o cursor parado, em milissegundos (0: nunca).
     HideCursor,
     HideCursorTyping,
+    /// Os três do teclado são listas; o layout e a variante andam juntos ([`crate::keyboard`]).
+    KeyboardLayout,
+    KeyboardVariant,
+    KeyboardOptions,
+    RepeatDelay,
+    RepeatRate,
+    MouseSpeed,
+    MouseNaturalScroll,
+    MouseLeftHanded,
+    TouchpadSpeed,
+    TouchpadNaturalScroll,
+    TouchpadTap,
+    TouchpadWhileTyping,
 }
 
-pub const ALL: [Input; 12] = [
+pub const ALL: [Input; 24] = [
     Input::MouseScrollFactor,
     Input::MouseAccelProfile,
     Input::MouseMiddleEmulation,
@@ -35,6 +48,18 @@ pub const ALL: [Input; 12] = [
     Input::TouchpadEvents,
     Input::HideCursor,
     Input::HideCursorTyping,
+    Input::KeyboardLayout,
+    Input::KeyboardVariant,
+    Input::KeyboardOptions,
+    Input::RepeatDelay,
+    Input::RepeatRate,
+    Input::MouseSpeed,
+    Input::MouseNaturalScroll,
+    Input::MouseLeftHanded,
+    Input::TouchpadSpeed,
+    Input::TouchpadNaturalScroll,
+    Input::TouchpadTap,
+    Input::TouchpadWhileTyping,
 ];
 
 impl Input {
@@ -53,7 +78,24 @@ impl Input {
             Input::TouchpadEvents => "input type:touchpad events",
             Input::HideCursor => "seat * hide_cursor",
             Input::HideCursorTyping => "seat * hide_cursor when-typing",
+            Input::KeyboardLayout => "input type:keyboard xkb_layout",
+            Input::KeyboardVariant => "input type:keyboard xkb_variant",
+            Input::KeyboardOptions => "input type:keyboard xkb_options",
+            Input::RepeatDelay => "input type:keyboard repeat_delay",
+            Input::RepeatRate => "input type:keyboard repeat_rate",
+            Input::MouseSpeed => "input type:pointer pointer_accel",
+            Input::MouseNaturalScroll => "input type:pointer natural_scroll",
+            Input::MouseLeftHanded => "input type:pointer left_handed",
+            Input::TouchpadSpeed => "input type:touchpad pointer_accel",
+            Input::TouchpadNaturalScroll => "input type:touchpad natural_scroll",
+            Input::TouchpadTap => "input type:touchpad tap",
+            Input::TouchpadWhileTyping => "input type:touchpad dwt",
         }
+    }
+
+    /// Uma lista do xkb: vai entre aspas, porque no `swaymsg` a vírgula separa comandos.
+    pub fn is_list(self) -> bool {
+        matches!(self, Input::KeyboardLayout | Input::KeyboardVariant | Input::KeyboardOptions)
     }
 
     /// O valor escrito na diretiva, se ela mudar este ajuste.
@@ -76,11 +118,17 @@ pub fn keys(words: &[String]) -> Vec<Input> {
 
 /// O valor que a diretiva dá ao ajuste, na forma que o app grava (`on` vira `enabled`).
 pub fn value(words: &[String], key: Input) -> Option<String> {
+    if key.is_list() {
+        // Sem aspas no config, o leitor separa a vírgula. As variantes têm maiúsculas
+        key.written(words)?;
+        return Some(words[key.directive().split(' ').count()..].concat());
+    }
     let value = key.written(words)?.to_ascii_lowercase();
     let on = matches!(value.as_str(), "1" | "yes" | "on" | "true" | "enable" | "enabled" | "active");
     Some(match key {
         Input::TouchpadDragLock if value == "enabled_sticky" => value,
-        Input::MouseMiddleEmulation | Input::TouchpadDrag | Input::TouchpadDragLock => {
+        Input::MouseMiddleEmulation | Input::TouchpadDrag | Input::TouchpadDragLock | Input::MouseNaturalScroll
+        | Input::MouseLeftHanded | Input::TouchpadNaturalScroll | Input::TouchpadTap | Input::TouchpadWhileTyping => {
             if on { "enabled" } else { "disabled" }.into()
         }
         Input::HideCursorTyping => if on { "enable" } else { "disable" }.into(),
@@ -89,15 +137,30 @@ pub fn value(words: &[String], key: Input) -> Option<String> {
 }
 
 pub fn valid(key: Input, words: &[&str]) -> bool {
+    if key.is_list() {
+        // `"us exec"` são duas palavras; nenhuma é a lista vazia
+        return words.len() < 2 && crate::keyboard::valid_list(words.first().unwrap_or(&""), key != Input::KeyboardLayout);
+    }
     let [word] = words else { return false };
     match key {
+        Input::KeyboardLayout | Input::KeyboardVariant | Input::KeyboardOptions => false,
+        Input::RepeatDelay => word.parse::<u32>().is_ok_and(|n| (100..=2000).contains(&n)),
+        // Zero desligaria a repetição
+        Input::RepeatRate => word.parse::<u32>().is_ok_and(|n| (1..=100).contains(&n)),
+        Input::MouseSpeed | Input::TouchpadSpeed => {
+            word.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-'))
+                && word.parse::<f32>().is_ok_and(|n| (-1.0..=1.0).contains(&n))
+        }
         // Zero deixaria a rolagem parada
         Input::MouseScrollFactor | Input::TouchpadScrollFactor => {
             word.chars().all(|c| c.is_ascii_digit() || c == '.')
                 && word.parse::<f32>().is_ok_and(|n| (0.1..=10.0).contains(&n))
         }
         Input::MouseAccelProfile => ["flat", "adaptive"].contains(word),
-        Input::MouseMiddleEmulation | Input::TouchpadDrag | Input::TouchpadDragLock => ["enabled", "disabled"].contains(word),
+        Input::MouseMiddleEmulation | Input::TouchpadDrag | Input::TouchpadDragLock | Input::MouseNaturalScroll
+        | Input::MouseLeftHanded | Input::TouchpadNaturalScroll | Input::TouchpadTap | Input::TouchpadWhileTyping => {
+            ["enabled", "disabled"].contains(word)
+        }
         Input::TouchpadScrollMethod => ["two_finger", "edge", "none"].contains(word),
         Input::TouchpadClickMethod => ["button_areas", "clickfinger", "none"].contains(word),
         Input::TouchpadTapButtonMap => ["lrm", "lmr"].contains(word),
@@ -149,7 +212,14 @@ mod tests {
             Input::TouchpadTapButtonMap => "lmr",
             Input::TouchpadEvents => "disabled_on_external_mouse",
             Input::HideCursor => "3000",
-            Input::MouseMiddleEmulation | Input::TouchpadDrag | Input::TouchpadDragLock => "enabled",
+            Input::KeyboardLayout => "br,us",
+            Input::KeyboardVariant => ",intl",
+            Input::KeyboardOptions => "caps:escape,compose:ralt",
+            Input::RepeatDelay => "300",
+            Input::RepeatRate => "40",
+            Input::MouseSpeed | Input::TouchpadSpeed => "-0.5",
+            Input::MouseMiddleEmulation | Input::TouchpadDrag | Input::TouchpadDragLock | Input::MouseNaturalScroll
+            | Input::MouseLeftHanded | Input::TouchpadNaturalScroll | Input::TouchpadTap | Input::TouchpadWhileTyping => "enabled",
             Input::HideCursorTyping => "enable",
         }
     }
@@ -160,7 +230,7 @@ mod tests {
         for key in ALL {
             let mut t = Tweaks::default();
             t.set(Key::Input(key), good(key)).unwrap();
-            let line = format!("{} {}", key.directive(), good(key));
+            let line = crate::file::line(Key::Input(key), good(key));
             assert_eq!(t.render(), format!("{HEADER}{line}\n"));
             assert_eq!(Tweaks::parse(&t.render()), t, "{line}");
             assert_eq!(keys(&words(&line)), [key], "{line}");
@@ -183,7 +253,7 @@ mod tests {
     fn a_wildcard_changes_both_kinds_and_a_single_device_none() {
         assert_eq!(keys(&words("input * scroll_factor 2")), [Input::MouseScrollFactor, Input::TouchpadScrollFactor]);
         assert_eq!(keys(&words("INPUT * Accel_Profile flat")), [Input::MouseAccelProfile]);
-        for line in ["input 1:2:Mouse scroll_factor 2", "input type:keyboard scroll_factor 2", "input type:pointer pointer_accel 1", "input type:pointer", "seat * cursor hide", "seat *", "output * scale 2"] {
+        for line in ["input 1:2:Mouse scroll_factor 2", "input type:keyboard scroll_factor 2", "input type:keyboard pointer_accel 1", "input type:pointer tap on", "input type:pointer", "seat * cursor hide", "seat *", "output * scale 2"] {
             assert_eq!(keys(&words(line)), [], "{line}");
         }
     }
@@ -218,7 +288,8 @@ mod tests {
             (Input::MouseMiddleEmulation, "toggle"), (Input::TouchpadEvents, "toggle"), (Input::TouchpadEvents, "disabled"),
             (Input::TouchpadScrollMethod, "on_button_down"), (Input::HideCursor, "50"), (Input::HideCursor, "-1"),
             (Input::HideCursor, "99999999"), (Input::HideCursorTyping, "enabled"), (Input::TouchpadDrag, "enabled; exec foo"),
-            (Input::TouchpadDrag, "enabled\nexec foo"), (Input::TouchpadDrag, ""),
+            (Input::TouchpadDrag, "enabled\nexec foo"), (Input::TouchpadDrag, ""), (Input::MouseSpeed, "1.5"), (Input::MouseSpeed, "nan"),
+            (Input::TouchpadSpeed, "-"), (Input::RepeatDelay, "50"), (Input::RepeatRate, "0"), (Input::TouchpadTap, "toggle"),
         ] {
             assert!(t.set(Key::Input(key), value).is_err(), "{key:?} {value:?}");
         }

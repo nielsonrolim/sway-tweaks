@@ -45,9 +45,25 @@ pub(super) fn page() -> gtk4::Box {
     page
 }
 
+/// O que uma linha faz além do controle: o botão de restaurar, quando ele aparece e o aviso embaixo.
+pub(super) struct Row {
+    pub restore: Box<dyn Fn(&Rc<Tweaker>)>,
+    pub changed: Box<dyn Fn(&State) -> bool>,
+    pub warning: Box<dyn Fn(&State) -> Option<String>>,
+}
+
+/// A linha de um ajuste.
+pub(super) fn row(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, control: &impl IsA<gtk4::Widget>) {
+    row_with(app, page, title, control, Row {
+        restore: Box::new(move |app| app.change(key, None)),
+        changed: Box::new(move |state| state.tweaks.get(key).is_some()),
+        warning: Box::new(move |state| state.conflict(key).map(conflict_text)),
+    });
+}
+
 /// Uma linha: o nome, o botão de restaurar, o controle e o aviso de conflito. O restaurar aparece com a primeira
 /// mudança: antes do controle, para este não sair de baixo do ponteiro e o clique seguinte não a desfazer.
-pub(super) fn row(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, control: &impl IsA<gtk4::Widget>) {
+pub(super) fn row_with(app: &Rc<Tweaker>, page: &gtk4::Box, title: &str, control: &impl IsA<gtk4::Widget>, does: Row) {
     let line = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
     let name = label(title);
     name.set_hexpand(true);
@@ -65,25 +81,32 @@ pub(super) fn row(app: &Rc<Tweaker>, page: &gtk4::Box, key: Key, title: &str, co
     outer.append(&warning);
     page.append(&outer);
     let weak = Rc::downgrade(app);
+    let Row { restore: undo, changed, warning: text } = does;
     restore.connect_clicked(move |_| {
         if let Some(app) = weak.upgrade() {
-            app.change(key, None);
+            undo(&app);
         }
     });
     let restore_ = restore.clone();
     app.refreshers.borrow_mut().push(Box::new(move |state: &State| {
-        restore_.set_visible(state.tweaks.get(key).is_some());
-        show_conflict(&warning, state.conflict(key));
+        restore_.set_visible(changed(state));
+        let text = text(state);
+        warning.set_text(text.as_deref().unwrap_or(""));
+        warning.set_visible(text.is_some());
     }));
+}
+
+pub(super) fn conflict_text(c: &Conflict) -> String {
+    let file = c.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    tr("Set again in {file}, line {line}, which wins over this setting")
+        .replace("{file}", &file)
+        .replace("{line}", &c.line.to_string())
 }
 
 /// O aviso de que outra linha, lida depois, vence o ajuste.
 pub(super) fn show_conflict(warning: &gtk4::Label, conflict: Option<&Conflict>) {
     if let Some(c) = conflict {
-        let file = c.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        warning.set_text(&tr("Set again in {file}, line {line}, which wins over this setting")
-            .replace("{file}", &file)
-            .replace("{line}", &c.line.to_string()));
+        warning.set_text(&conflict_text(c));
     }
     warning.set_visible(conflict.is_some());
 }

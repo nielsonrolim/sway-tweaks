@@ -16,6 +16,7 @@ pub mod autotiling;
 pub mod bar;
 pub mod file;
 pub mod input;
+pub mod keyboard;
 pub mod model;
 pub mod opacity;
 pub mod reader;

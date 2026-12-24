@@ -1,4 +1,4 @@
-//! A página "Mouse e touchpad": o que a Central do Swaydesk não ajusta.
+//! A página "Mouse e touchpad": o que a Central do Swaydesk não ajusta; e, sem ela, também o básico.
 
 use sway_tweaks_logic::input::{config_number, Input};
 
@@ -10,6 +10,8 @@ pub(super) fn page_input(app: &Rc<Tweaker>) -> gtk4::Box {
     let device = || ("", tr("Device default"));
     let on_off = || vec![device(), ("enabled", tr("On")), ("disabled", tr("Off"))];
 
+    let basics = !keyboard::swaydesk_settings();
+
     section(&page, &tr("Mouse"));
     scroll_speed(app, &page, Input::MouseScrollFactor);
     choice(app, &page, Key::Input(Input::MouseAccelProfile), &tr("Acceleration"), vec![
@@ -18,6 +20,12 @@ pub(super) fn page_input(app: &Rc<Tweaker>) -> gtk4::Box {
         ("flat", tr("Always the same")),
     ]);
     choice(app, &page, Key::Input(Input::MouseMiddleEmulation), &tr("Left and right together are the middle button"), on_off());
+
+    if basics {
+        pointer_speed(app, &page, Input::MouseSpeed);
+        choice(app, &page, Key::Input(Input::MouseNaturalScroll), &tr("Natural scrolling: the page follows the fingers"), on_off());
+        choice(app, &page, Key::Input(Input::MouseLeftHanded), &tr("Swap the left and right buttons"), on_off());
+    }
 
     section(&page, &tr("Touchpad"));
     scroll_speed(app, &page, Input::TouchpadScrollFactor);
@@ -46,6 +54,13 @@ pub(super) fn page_input(app: &Rc<Tweaker>) -> gtk4::Box {
         ("disabled_on_external_mouse", tr("The touchpad turns off")),
     ]);
 
+    if basics {
+        pointer_speed(app, &page, Input::TouchpadSpeed);
+        choice(app, &page, Key::Input(Input::TouchpadNaturalScroll), &tr("Natural scrolling: the page follows the fingers"), on_off());
+        choice(app, &page, Key::Input(Input::TouchpadTap), &tr("Tap to click"), on_off());
+        choice(app, &page, Key::Input(Input::TouchpadWhileTyping), &tr("Turn off while typing"), on_off());
+    }
+
     section(&page, &tr("Pointer"));
     idle_cursor(app, &page);
     choice(app, &page, Key::Input(Input::HideCursorTyping), &tr("Hide the pointer while typing"), vec![
@@ -67,6 +82,13 @@ fn scroll_speed(app: &Rc<Tweaker>, page: &gtk4::Box, input: Input) {
     // Duas casas: um 0.25 escrito à mão não pode aparecer (nem ser gravado) como 0.2
     spin.set_digits(2);
     decimal(app, page, Key::Input(input), &tr("Scrolling speed"), &spin, 1.0);
+}
+
+/// De -1 a 1: 0 é a do dispositivo.
+fn pointer_speed(app: &Rc<Tweaker>, page: &gtk4::Box, input: Input) {
+    let spin = gtk4::SpinButton::with_range(-1.0, 1.0, 0.1);
+    spin.set_digits(2);
+    decimal(app, page, Key::Input(input), &tr("Pointer speed (-1 to 1)"), &spin, 1.0);
 }
 
 /// Em segundos na tela, em milissegundos no Sway; 0 é nunca.

@@ -3,7 +3,7 @@
 //! O valor já passou pelo [`crate::file::Tweaks::set`]. O que o Sway só aceita no config (`workspace_layout`)
 //! e o que não se desfaz por comando (tirar um `for_window`) pedem `reload`.
 
-use crate::file::directive;
+use crate::file::line;
 use crate::model::{app_id_criterion, Key};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,7 +22,7 @@ fn reload() -> Apply {
 
 /// Aplica um valor novo. As bordas e os gaps também valem para as janelas e áreas já abertas.
 pub fn change(key: Key, value: &str) -> Apply {
-    let line = format!("{} {value}", directive(key));
+    let line = line(key, value);
     match key {
         // A opacidade depende das outras regras do config: quem a aplica é o [`crate::opacity::apply`]. A barra pede o id
         // dela: [`crate::bar::change`]
@@ -37,9 +37,10 @@ pub fn change(key: Key, value: &str) -> Apply {
 
 /// Volta ao valor que o config tem antes do arquivo do app. `earlier` é o valor depois da diretiva, na forma
 /// que o [`crate::file::Tweaks::set`] recebe (`5` para `gaps inner 5`), como o `session::earlier` o dá. Sem
-/// ele, o valor certo só vem de um `reload`.
+/// ele, ou com uma lista do xkb que o app não escreveria, o valor certo só vem de um `reload`.
 pub fn restore(key: Key, earlier: Option<&str>) -> Apply {
-    earlier.map_or_else(reload, |value| change(key, value))
+    let list = matches!(key, Key::Input(input) if input.is_list());
+    earlier.filter(|value| !list || crate::keyboard::valid_list(value, true)).map_or_else(reload, |value| change(key, value))
 }
 
 /// O app_id já passou pelo [`crate::model::valid_app_id`].

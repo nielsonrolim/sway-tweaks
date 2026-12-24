@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-24 01:20-0300\n"
+"POT-Creation-Date: 2026-12-24 02:48-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -45,6 +45,9 @@ msgid "Focus and mouse"
 msgstr ""
 
 msgid "Workspaces and layout"
+msgstr ""
+
+msgid "Keyboard"
 msgstr ""
 
 msgid "Mouse and touchpad"
@@ -253,6 +256,12 @@ msgstr ""
 msgid "Left and right together are the middle button"
 msgstr ""
 
+msgid "Natural scrolling: the page follows the fingers"
+msgstr ""
+
+msgid "Swap the left and right buttons"
+msgstr ""
+
 msgid "Touchpad"
 msgstr ""
 
@@ -298,6 +307,12 @@ msgstr ""
 msgid "The touchpad turns off"
 msgstr ""
 
+msgid "Tap to click"
+msgstr ""
+
+msgid "Turn off while typing"
+msgstr ""
+
 msgid "Pointer"
 msgstr ""
 
@@ -307,7 +322,64 @@ msgstr ""
 msgid "Scrolling speed"
 msgstr ""
 
+msgid "Pointer speed (-1 to 1)"
+msgstr ""
+
 msgid "Hide the still pointer after (seconds, 0 is never)"
+msgstr ""
+
+msgid "Layout"
+msgstr ""
+
+msgid "Second layout"
+msgstr ""
+
+msgid "Switch between the two with"
+msgstr ""
+
+msgid "No key"
+msgstr ""
+
+msgid "Alt+Shift"
+msgstr ""
+
+msgid "Ctrl+Shift"
+msgstr ""
+
+msgid "Caps Lock"
+msgstr ""
+
+msgid "A held key repeats after (milliseconds)"
+msgstr ""
+
+msgid "Repeats per second"
+msgstr ""
+
+msgid "The Caps Lock key is"
+msgstr ""
+
+msgid "Ctrl"
+msgstr ""
+
+msgid "Esc"
+msgstr ""
+
+msgid "Compose key, to type characters like ñ or €"
+msgstr ""
+
+msgid "Right Alt"
+msgstr ""
+
+msgid "Right Ctrl"
+msgstr ""
+
+msgid "Right Super"
+msgstr ""
+
+msgid "Menu"
+msgstr ""
+
+msgid "Set in Swaydesk's Settings, under Keyboard"
 msgstr ""
 
 msgid "Set again in {file}, line {line}, which wins over this setting"

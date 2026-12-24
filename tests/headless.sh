@@ -127,15 +127,80 @@ check "removing after the answer takes the rule out" sh -c "! grep -q for_window
 check "Sway still has the other settings after the reload" sh -c 'swaymsg -t get_tree | grep -q "\"current_border_width\": 4"'
 
 # 6b. Mouse e touchpad: + na rolagem do mouse, e o valor chega ao Sway
-vp move 94 222 click
+vp move 94 260 click
 shot 6b-input
 vp move 1241 118 click
+vp move 1241 252 click
+check "the pointer speed starts at the device's own" grep -qx 'input type:pointer pointer_accel 0.1' "$ours"
 check "the scrolling speed is saved" grep -qx 'input type:pointer scroll_factor 1.1' "$ours"
 check "Sway accepts the file with the input line" sway -C -c "$HOME/.config/sway/config"
 shot 6b-input-after
 
+# 6c. Teclado: sem a Central do Swaydesk, também os layouts e a repetição
+vp move 94 222 click
+shot 6c-keyboard
+pick() { sleep 0.5; wtype -s 300 "$@"; sleep 2; }
+vp move 1200 312 click
+pick -k Down -k Down -k Return
+check "Caps Lock as Esc is saved" grep -qx 'input type:keyboard xkb_options "caps:escape"' "$ours"
+vp move 1220 358 click
+pick -k Down -k Return
+check "the Compose key keeps the Caps Lock choice" grep -qx 'input type:keyboard xkb_options "caps:escape,compose:ralt"' "$ours"
+shot 6c-options
+vp move 1220 128 click
+sleep 0.5; type_text 'Portuguese (Brazil)'
+shot 6c-search
+pick -k Down -k Return
+shot 6c-layouts
+check "the second layout joins the system's" sh -c "grep -qx 'input type:keyboard xkb_layout \"us,br\"' '$ours' && grep -qx 'input type:keyboard xkb_variant \",\"' '$ours'"
+vp move 1240 220 click
+check "the repeat delay is saved" grep -q '^input type:keyboard repeat_delay 60[01]$' "$ours"
+check "Sway accepts the file with the keyboard lines" sway -C -c "$HOME/.config/sway/config"
+
 echo "--- 40-sway-tweaks.conf"; cat "$ours"
 stop
+
+# 6d. Com a Central do Swaydesk instalada, só o Caps Lock e a Compose; e quando ela já gravou o xkb_options, o app
+# mostra o valor dela sem deixar mudar
+fresh_home
+mkdir -p "$HOME/bin" "${ours%/*}"
+printf '#!/bin/sh\n' >"$HOME/bin/swaydesk-settings"; chmod +x "$HOME/bin/swaydesk-settings"
+cp /etc/sway/config "$HOME/.config/sway/config"
+echo 'input type:keyboard xkb_options grp:alt_shift_toggle,caps:none' >>"$HOME/.config/sway/config"
+echo 'include ~/.config/sway/config.d/*' >>"$HOME/.config/sway/config"
+old_path=$PATH; PATH=$HOME/bin:$PATH
+start
+vp move 94 222 click
+shot 6d-with-settings
+# Pelo ponteiro: a seta para cima não parte do item marcado
+vp move 1220 82 click
+vp move 1200 202 click
+sleep 1
+check "a choice keeps the user's other options" grep -qx 'input type:keyboard xkb_options "grp:alt_shift_toggle,caps:escape"' "$ours"
+shot 6d-changed
+vp move 1220 82 click
+vp move 1200 237 click
+sleep 1
+check "the config's own choice leaves no line of the app" sh -c "! grep -q xkb_options '$ours'"
+vp move 1220 82 click
+vp move 1200 202 click
+sleep 1
+stop
+# O arquivo do app de antes da Central: o restaurar não aparece, e nada muda nele
+before=$(cat "$ours")
+# (um valor diferente do nosso: igual, o botão não apareceria de todo jeito)
+echo 'input type:keyboard xkb_options "caps:none,compose:menu"' >"${ours%/*}/80-input.conf"
+start
+vp move 94 222 click
+shot 6d-set-in-settings
+# Onde o restaurar ficaria; depois a lista, que não abre (e a seta então troca de página)
+vp move 1165 82 click
+shot 6d-no-restore
+vp move 1200 82 click
+pick -k Down -k Return
+check "what Settings has set isn't written by the app" [ "$before" = "$(cat "$ours")" ]
+stop
+PATH=$old_path
 
 # 6b. Um clique antes da primeira leitura: os controles ainda mostram o que o GTK põe neles, e gravar dali trocaria a
 # borda do usuário. Um FIFO no lugar do arquivo do app segura essa leitura (o config não o inclui: o Sway não espera)
@@ -268,7 +333,7 @@ echo 'include ~/.config/sway/config.d/*' >>"$HOME/.config/sway/config"
 echo 'bindsym --no-warn Mod4+w exec true' >"$HOME/.config/sway/config.d/99-local.conf"
 press() { wtype -s 300 "$@"; sleep 1; }
 start
-vp move 94 260 click
+vp move 94 298 click
 vp move 770 114 click
 press -M logo -M shift -k t -m shift -m logo
 vp move 770 206 click
@@ -334,7 +399,7 @@ mkdir -p "$HOME/.config/sway/config.d"
 cp /etc/sway/config "$HOME/.config/sway/config"
 echo 'include ~/.config/sway/config.d/*' >>"$HOME/.config/sway/config"
 start
-vp move 94 298 click
+vp move 94 336 click
 shot 12-bar
 before=$(corner)
 vp move 1235 216 click
@@ -370,7 +435,7 @@ stop
 # 13. A barra saiu do config: o bloco do app abriria outra, e a página oferece tirá-lo
 sed -i '/^bar {/,/^}/d' "$HOME/.config/sway/config"
 start
-vp move 94 274 click
+vp move 94 312 click
 shot 13-orphan
 vp move 276 90 click
 sleep 1
@@ -382,7 +447,7 @@ stop
 printf 'include ~/.config/sway/config.d/*\nbar {\n position top\n}\n' >"$HOME/.config/sway/config"
 printf 'bar bar-0 {\n    mode hide\n}\n' >>"$ours"
 start
-vp move 94 298 click
+vp move 94 336 click
 shot 13b-after
 vp move 276 114 click
 sleep 1
@@ -393,7 +458,7 @@ stop
 # 14. Duas barras: só o aviso, e nenhum controle grava
 printf 'bar {\n position top\n}\nbar {\n position bottom\n}\ninclude ~/.config/sway/config.d/*\n' >"$HOME/.config/sway/config"
 start
-vp move 94 298 click
+vp move 94 336 click
 shot 14-two-bars
 vp move 1227 83 click
 vp move 1227 168 click

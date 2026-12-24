@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: sway-tweaks\n"
 "Report-Msgid-Bugs-To: https://github.com/nielsonrolim/sway-tweaks/issues\n"
-"POT-Creation-Date: 2026-12-24 01:20-0300\n"
+"POT-Creation-Date: 2026-12-24 02:48-0300\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
@@ -39,6 +39,9 @@ msgstr "Foco y ratón"
 
 msgid "Workspaces and layout"
 msgstr "Áreas de trabajo y disposición"
+
+msgid "Keyboard"
+msgstr "Teclado"
 
 msgid "Mouse and touchpad"
 msgstr "Ratón y panel táctil"
@@ -255,6 +258,12 @@ msgstr "Siempre la misma"
 msgid "Left and right together are the middle button"
 msgstr "Izquierdo y derecho juntos son el botón central"
 
+msgid "Natural scrolling: the page follows the fingers"
+msgstr "Desplazamiento natural: la página sigue los dedos"
+
+msgid "Swap the left and right buttons"
+msgstr "Intercambiar los botones izquierdo y derecho"
+
 msgid "Touchpad"
 msgstr "Panel táctil"
 
@@ -300,6 +309,12 @@ msgstr "El panel táctil sigue activado"
 msgid "The touchpad turns off"
 msgstr "El panel táctil se desactiva"
 
+msgid "Tap to click"
+msgstr "Tocar para hacer clic"
+
+msgid "Turn off while typing"
+msgstr "Desactivar al escribir"
+
 msgid "Pointer"
 msgstr "Puntero"
 
@@ -309,8 +324,65 @@ msgstr "Ocultar el puntero al escribir"
 msgid "Scrolling speed"
 msgstr "Velocidad de desplazamiento"
 
+msgid "Pointer speed (-1 to 1)"
+msgstr "Velocidad del puntero (-1 a 1)"
+
 msgid "Hide the still pointer after (seconds, 0 is never)"
 msgstr "Ocultar el puntero quieto después de (segundos, 0 es nunca)"
+
+msgid "Layout"
+msgstr "Distribución"
+
+msgid "Second layout"
+msgstr "Segunda distribución"
+
+msgid "Switch between the two with"
+msgstr "Cambiar entre las dos con"
+
+msgid "No key"
+msgstr "Ninguna tecla"
+
+msgid "Alt+Shift"
+msgstr "Alt+Mayús"
+
+msgid "Ctrl+Shift"
+msgstr "Ctrl+Mayús"
+
+msgid "Caps Lock"
+msgstr "Bloq Mayús"
+
+msgid "A held key repeats after (milliseconds)"
+msgstr "Una tecla mantenida se repite después de (milisegundos)"
+
+msgid "Repeats per second"
+msgstr "Repeticiones por segundo"
+
+msgid "The Caps Lock key is"
+msgstr "La tecla Bloq Mayús es"
+
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgid "Esc"
+msgstr "Esc"
+
+msgid "Compose key, to type characters like ñ or €"
+msgstr "Tecla Compose, para escribir caracteres como ñ o €"
+
+msgid "Right Alt"
+msgstr "Alt derecho"
+
+msgid "Right Ctrl"
+msgstr "Ctrl derecho"
+
+msgid "Right Super"
+msgstr "Super derecho"
+
+msgid "Menu"
+msgstr "Menú"
+
+msgid "Set in Swaydesk's Settings, under Keyboard"
+msgstr "Definido en la Configuración de Swaydesk, en Teclado"
 
 msgid "Set again in {file}, line {line}, which wins over this setting"
 msgstr ""
